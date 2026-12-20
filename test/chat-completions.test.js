@@ -735,3 +735,53 @@ test("a no-visible-effect guard pause returns feedback instead of crashing immed
     /no visible effect earlier.*No input was sent/i,
   );
 });
+
+test("ChatCompletions records effective and ineffective patterns into action memory and injects hints on the next turn", async () => {
+  const { ActionMemory } = require("../app/action-memory");
+  const memory = new ActionMemory();
+  const requests = [],
+    errors = [],
+    answers = [];
+  let turn = 0;
+  const client = makeClient(async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    turn++;
+    if (turn === 1)
+      return toolResponse(
+        JSON.stringify({
+          steps: [{ action: "click", x: 900, y: 900, effect: "none" }],
+        }),
+        "tool_calls",
+        "c-1",
+      );
+    if (turn === 2)
+      return toolResponse(
+        JSON.stringify({
+          steps: [
+            { action: "type", text: "super-secret-body", effect: "none" },
+            { action: "press", text: "enter", effect: "none" },
+          ],
+        }),
+        "tool_calls",
+        "c-2",
+      );
+    return Response.json({ choices: [{ message: { content: "Sent" } }] });
+  }, errors);
+  client.memory = memory;
+  client.activeApp = () => "Doubao.exe";
+  client.act = async () => {
+    if (turn === 1) return "No visible change. Inspect the next image.";
+    return "The screen changed.";
+  };
+  client.done = (answer) => answers.push(answer);
+  await client.ask("发送消息");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, ["Sent"]);
+  await client.ask("再发送一条消息");
+  const sys = requests.at(-1).messages[0].content;
+  assert.match(sys, /Local action memory/);
+  assert.match(sys, /type\(text\) -> press\(enter\)/);
+  assert.match(sys, /Avoid doubao \[send\]: click -> no visible change/);
+  assert(!sys.includes("super-secret-body"));
+});

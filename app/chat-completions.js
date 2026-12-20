@@ -4,6 +4,7 @@ const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
 const TaskRun = require("./task-run");
+const { taskTags } = require("./action-memory");
 
 const contextLimit = 18;
 const recentMessages = 6;
@@ -140,10 +141,29 @@ class ChatCompletions {
       }
       const dialogue =
         !audio && conversation(text, this.history, this.preferences);
+      const memoryApp = () =>
+        (typeof this.activeApp === "function" ? this.activeApp() : "") || "";
+      const initialApp = dialogue ? "" : memoryApp();
+      const tags = dialogue ? [] : taskTags(text || "");
+      const memoryHint =
+        !dialogue && this.memory
+          ? this.memory.hint(initialApp, text || "")
+          : "";
       const messages = dialogue || [
-        { role: "system", content: instructions + "\n" + this.preferences },
+        {
+          role: "system",
+          content:
+            instructions +
+            (memoryHint ? "\n\n" + memoryHint : "") +
+            "\n" +
+            this.preferences,
+        },
         ...this.history,
       ];
+      let currentApp = initialApp;
+      let noEffectLast = false;
+      let effectiveBatches = 0;
+      const effectiveSteps = [];
       const prompt = audio
         ? {
             type: "input_audio",
@@ -238,6 +258,19 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
+          if (
+            !dialogue &&
+            task &&
+            task.actions > 0 &&
+            !noEffectLast &&
+            effectiveBatches >= 2 &&
+            effectiveSteps.length >= 2
+          )
+            this.memory?.recordSequence(
+              currentApp || memoryApp(),
+              tags,
+              effectiveSteps.slice(-6),
+            );
           const summary =
             task && (task.actions > 0 || task.totalInterruptions > 0)
               ? task.brief()
@@ -281,6 +314,12 @@ class ChatCompletions {
         try {
           checked = validate(parsed?.steps);
         } catch (e) {
+          this.memory?.recordAvoid(
+            memoryApp() || currentApp,
+            tags,
+            parsed?.steps,
+            e.message,
+          );
           if (!task || task.rejections >= task.maxRejections) throw e;
           task.rejected(e.message);
           messages.at(-1).content.splice(1);
@@ -330,6 +369,7 @@ class ChatCompletions {
           continue;
         }
         seen.add(call.id);
+        currentApp = memoryApp() || currentApp;
         let result;
         try {
           result = await this.act(checked);
@@ -337,6 +377,13 @@ class ChatCompletions {
           if (turn.signal.aborted) return;
           if (!task || e?.reason === "user") throw e;
           if (noVisibleEffect.test(e?.message)) {
+            noEffectLast = true;
+            this.memory?.recordAvoid(
+              currentApp,
+              tags,
+              checked,
+              "no visible effect",
+            );
             const blocked = TaskRun.describe(checked);
             if (task.stalls >= task.maxRejections)
               return this.pauseTask(
@@ -358,6 +405,13 @@ class ChatCompletions {
             continue;
           }
           if (!targetChanged.test(e?.message)) throw e;
+          noEffectLast = true;
+          this.memory?.recordAvoid(
+            currentApp,
+            tags,
+            checked,
+            e?.detail ? `target changed [${e.detail}]` : "target changed",
+          );
           const detail = e?.detail ? ` [${e.detail}]` : "";
           const note = e.message + detail;
           task.interrupted(checked, note);
@@ -383,6 +437,22 @@ class ChatCompletions {
           continue;
         }
         if (turn.signal.aborted) return;
+        const postApp = memoryApp() || currentApp;
+        const stepApp = checked.every(
+          (s) => s.action === "open" || s.action === "open_file",
+        )
+          ? postApp
+          : currentApp || postApp;
+        currentApp = postApp;
+        if (/^No visible change\b/i.test(result || "")) {
+          noEffectLast = true;
+          this.memory?.recordAvoid(stepApp, tags, checked, "no visible change");
+        } else {
+          noEffectLast = false;
+          effectiveBatches++;
+          this.memory?.recordEffective(stepApp, tags, checked);
+          effectiveSteps.push(...checked);
+        }
         task.ran(checked, result || "");
         messages.at(-1).content.splice(1);
         messages.push(message, {

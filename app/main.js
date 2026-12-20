@@ -122,6 +122,7 @@ const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
 const { closeLabelWorker } = require("./pointing");
 const { isWorkflow, managesWorkflows, workflow } = require("./workflows");
+const { ActionMemory, isMemoryCommand } = require("./action-memory");
 const {
   approve,
   patchMatches,
@@ -244,6 +245,7 @@ function packagedWhisper() {
 }
 let config = {},
   configPath,
+  actionMemory,
   shortcut,
   barReady = false,
   startedAtLogin = false;
@@ -2059,7 +2061,11 @@ function connect() {
       .join("\n"),
     cancel,
     shortcuts,
+    memory: actionMemory,
+    activeApp: () => frontApp()?.name || "",
     workflow: (text) => {
+      if (isMemoryCommand(text))
+        return Promise.resolve(actionMemory.command(text));
       request = text;
       acted = false;
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
@@ -2457,9 +2463,11 @@ async function run(input) {
       : { action: "numbers", command };
   const target = !step && pointTarget(input, config.language);
   const saved = isWorkflow(input);
+  const memoryCmd = isMemoryCommand(input);
   // File operations stay local on GNOME. Replay still requests sharing.
-  const localWorkflow = driver.gnome && saved && managesWorkflows(input);
-  if (!saved && !step && !configured() && !target) {
+  const localWorkflow =
+    memoryCmd || (driver.gnome && saved && managesWorkflows(input));
+  if (!memoryCmd && !saved && !step && !configured() && !target) {
     ui("draft", input);
     setup.open("ai");
     return;
@@ -2493,7 +2501,10 @@ async function run(input) {
       if (token !== epoch) return;
     }
 
-    if (saved) {
+    if (memoryCmd) {
+      if (token !== epoch) return;
+      finish(actionMemory.command(input), "reply");
+    } else if (saved) {
       await delay(35);
       if (token !== epoch) return;
       const { signal } = guard;
@@ -2605,6 +2616,9 @@ else
     startedAtLogin = login.launchedAtLogin();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    actionMemory = new ActionMemory({
+      file: path.join(app.getPath("userData"), "action-memory.json"),
+    });
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

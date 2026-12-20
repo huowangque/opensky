@@ -20,6 +20,7 @@ How to act reliably:
 - When a [role, label, center x, center y] control list is attached, click those exact center coordinates instead of estimating from pixels.
 - For unlabeled icons, use shape and context: an upward arrow or paper plane at the right end of the active message box is usually Send; a square is Stop. Do not confuse sidebar or toolbar icons with message actions.
 - If a step is rejected before input (e.g. Invalid text/position), fix the argument and retry once. If a tool result reports target changed or no visible effect, inspect the new screen and try a different valid approach—never blindly repeat the same input.
+- When local action memory hints are attached, prefer proven patterns or shortcuts for that app and avoid patterns listed as ineffective, while still verifying on the current screen.
 - Never claim success without visible evidence. Once the requested state is visibly achieved, stop immediately and report success without clicking extra controls.`;
 function toolSteps(call) {
   let parsed;
