@@ -311,6 +311,23 @@ const tool = {
             y: number,
             x2: number,
             y2: number,
+            points: {
+              type: "array",
+              minItems: 1,
+              maxItems: 64,
+              items: {
+                type: "object",
+                required: ["x", "y"],
+                properties: { x: number, y: number },
+              },
+              description:
+                "Optional ordered waypoints (1–64 {x,y} points in 0–1000) for drag paths after the start (x,y). Omit x2/y2 to end at the last waypoint.",
+            },
+            curve: {
+              type: "boolean",
+              description:
+                "Optional for drag: true fits a smooth Catmull-Rom curve through (x,y), points and (x2,y2) for arcs, circles, waves or freehand drawing.",
+            },
             w: number,
             h: number,
             text: {
@@ -390,6 +407,27 @@ function validate(steps, platform = process.platform) {
         throw Error("Invalid position");
     }
     if (a === "drag") {
+      if (s.curve != null && typeof s.curve !== "boolean")
+        throw Error("Invalid curve");
+      if (s.points != null) {
+        if (
+          !Array.isArray(s.points) ||
+          !s.points.length ||
+          s.points.length > 64 ||
+          s.points.some(
+            (pt) =>
+              !pt ||
+              ![pt.x, pt.y].every(
+                (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
+              ),
+          )
+        )
+          throw Error("Invalid position");
+        if (s.x2 == null && s.y2 == null) {
+          s.x2 = s.points.at(-1).x;
+          s.y2 = s.points.at(-1).y;
+        }
+      }
       if (![s.x2, s.y2].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
         throw Error("Invalid position");
       if (

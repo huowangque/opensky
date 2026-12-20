@@ -197,3 +197,64 @@ test("drag holds left button across path, supports in-place hold, and always rel
     ["move", 10, 20],
   ]);
 });
+
+test("drag uses SendInput dragMove, curves through waypoints, and switches to duringCheck after DOWN", async () => {
+  const d = desk();
+  let down = false;
+  let duringCalls = 0;
+  d.pointer.driver.dragMove = (p) => {
+    d.at = { ...p };
+    d.log.push(["dragMove", p.x, p.y]);
+  };
+  d.pointer.driver.mouseButton = (button, isDown, p) => {
+    down = isDown;
+    d.log.push([isDown ? "down" : "up", button, p.x, p.y]);
+  };
+  await d.pointer.drag(
+    { x: 100, y: 500 },
+    { x: 500, y: 500 },
+    async () => {
+      if (down) throw Error("pre-click check ran after mouse down");
+    },
+    {
+      points: [
+        { x: 300, y: 200 },
+        { x: 500, y: 500 },
+      ],
+      curve: true,
+      seconds: 0.3,
+      steps: 12,
+      duringCheck: async () => {
+        duringCalls++;
+      },
+    },
+  );
+  assert.ok(duringCalls >= 6);
+  const moves = d.log.filter(([kind]) => kind === "dragMove");
+  assert.ok(moves.length >= 6);
+  assert.ok(moves.some(([, , y]) => y <= 210));
+  assert.deepEqual(moves.at(-1), ["dragMove", 500, 500]);
+  assert.deepEqual(d.log.at(-2), ["up", "left", 500, 500]);
+  assert.deepEqual(d.log.at(-1), ["move", 10, 20]);
+});
+
+test("drag traces closed curved loops instead of treating them as in-place holds", async () => {
+  const d = desk();
+  d.pointer.driver.mouseButton = (button, isDown, p) =>
+    d.log.push([isDown ? "down" : "up", button, p.x, p.y]);
+  await d.pointer.drag({ x: 300, y: 300 }, { x: 300, y: 300 }, fine, {
+    points: [
+      { x: 400, y: 200 },
+      { x: 500, y: 300 },
+      { x: 400, y: 400 },
+      { x: 300, y: 300 },
+    ],
+    curve: true,
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+  });
+  const moves = d.log.filter(([kind]) => kind === "move").slice(1, -1);
+  assert.ok(moves.length >= 12);
+  assert.ok(moves.some(([, x, y]) => x >= 490 && Math.abs(y - 300) <= 10));
+  assert.ok(moves.every(([, x, y]) => x >= 0 && x < 800 && y >= 0 && y < 600));
+  assert.deepEqual(moves.at(-1), ["move", 300, 300]);
+});

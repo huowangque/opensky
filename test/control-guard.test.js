@@ -1073,4 +1073,20 @@ test("distinct drags are not blocked by an earlier unverified drag signature", a
   await guard.observe("before");
   await assert.rejects(guard.before(firstDrag, noop), /no visible effect/);
   await guard.before(secondDrag, noop);
+  await guard.before(
+    {
+      action: "drag",
+      x: 100,
+      y: 200,
+      x2: 300,
+      y2: 200,
+      points: [
+        { x: 200, y: 100 },
+        { x: 300, y: 200 },
+      ],
+      curve: true,
+      effect: "none",
+    },
+    noop,
+  );
 });

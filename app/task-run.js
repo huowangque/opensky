@@ -29,8 +29,12 @@ const stepsSummary = (steps) =>
           return `open_file(${oneLine(step.text, 60)})`;
         case "scroll":
           return `scroll(${step.dy})`;
-        case "drag":
-          return `drag@${Math.round(step.x)},${Math.round(step.y)}->${Math.round(step.x2)},${Math.round(step.y2)}`;
+        case "drag": {
+          const extra = [];
+          if (step.points?.length) extra.push(`${step.points.length}pts`);
+          if (step.curve) extra.push("curve");
+          return `drag@${Math.round(step.x)},${Math.round(step.y)}->${Math.round(step.x2)},${Math.round(step.y2)}${extra.length ? `(${extra.join(",")})` : ""}`;
+        }
         case "record":
           return `record(${step.seconds}s)`;
         default:
@@ -43,14 +47,18 @@ const textDigest = (value) =>
   value == null
     ? null
     : createHash("sha256").update(String(value)).digest("hex");
+const rememberPoints = (points) =>
+  points?.length ? points.map((pt) => ({ x: pt.x, y: pt.y })) : null;
 const rememberPlan = (steps) =>
-  steps.map(({ action, x, y, x2, y2, seconds, text, dy }) => ({
+  steps.map(({ action, x, y, x2, y2, seconds, points, curve, text, dy }) => ({
     action,
     x,
     y,
     x2,
     y2,
     seconds,
+    points: rememberPoints(points),
+    curve: !!curve,
     text: textDigest(text),
     dy,
   }));
@@ -67,11 +75,16 @@ const repeatableKeys = new Set([
 ]);
 const near = (a, b) =>
   (a == null) === (b == null) && (a == null || Math.abs(a - b) <= 12);
+const samePoints = (a, b) =>
+  (a?.length || 0) === (b?.length || 0) &&
+  (!a?.length || a.every((pt, i) => near(pt.x, b[i].x) && near(pt.y, b[i].y)));
 const looksLike = (current, saved) =>
   current.action === saved.action &&
   textDigest(current.text) === saved.text &&
   current.dy === saved.dy &&
   current.seconds === saved.seconds &&
+  !!current.curve === !!saved.curve &&
+  samePoints(current.points, saved.points) &&
   near(current.x, saved.x) &&
   near(current.y, saved.y) &&
   near(current.x2, saved.x2) &&

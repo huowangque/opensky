@@ -1,6 +1,7 @@
 // Bind once. No shell or helper process on the input path.
 const ffi = require("koffi");
 const {
+  windowsClick,
   windowsKeys,
   windowsKeyboard,
   windowsTyping,
@@ -236,6 +237,16 @@ function windows() {
       const b = Buffer.alloc(40);
       b.writeUInt32LE(flag, 20);
       if (send(1, b, 40) !== 1)
+        throw Error("Windows blocked input to this window.");
+    },
+    dragMove(p) {
+      const buf = windowsClick(
+        p,
+        [76, 77, 78, 79].map((index) => metric(index)),
+        0,
+        0,
+      );
+      if (send(1, buf, 40) !== 1)
         throw Error("Windows blocked input to this window.");
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),

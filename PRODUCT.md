@@ -129,7 +129,7 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 | `open_file` | Opens one uniquely matched document by exact file name | Searches only Desktop, Documents and Downloads; rejects paths and ambiguous names; always needs manual approval |
 | `move` | Points the mouse somewhere, for menus that open on hover | Inside the shared screen |
 | `click`, `double_click`, `right_click` | Clicks | Inside the shared screen |
-| `drag` | Presses and holds left mouse button from `(x, y)` to `(x2, y2)` (or holds in place when `x2 = x, y2 = y`, optional `seconds` 0.1–5) | macOS and Windows only; requires review like clicks and always releases the button on Stop or failure |
+| `drag` | Presses and holds left mouse button from `(x, y)` to `(x2, y2)`, optionally through 1–64 `points` waypoints with `curve: true` Catmull-Rom interpolation (or holds in place when `x2 = x, y2 = y`, optional `seconds` 0.1–5) | macOS and Windows only (Windows uses `SendInput` drag motion); requires review like clicks and always releases the button on Stop or failure |
 | `scroll` | Scrolls up or down | 3,000 at most |
 | `press` | Presses keys, such as Command + C | Named keys, letters and digits, F1–F12, Insert, and a lone Windows or Super key |
 | `type` | Types text | 5,000 characters |

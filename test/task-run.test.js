@@ -138,3 +138,28 @@ test("interrupted scrolling is not classified as a harmless repeat", () => {
   assert.equal(run.isRepeat([{ action: "scroll", dy: 300 }]), true);
   assert.equal(run.mayRepeat([{ action: "scroll", dy: 300 }]), false);
 });
+
+test("task notes summarize curved drags and distinguish them from straight drags", () => {
+  const run = new TaskRun("Draw an arc");
+  const curved = {
+    action: "drag",
+    x: 100,
+    y: 500,
+    x2: 500,
+    y2: 500,
+    points: [
+      { x: 300, y: 200 },
+      { x: 500, y: 500 },
+    ],
+    curve: true,
+  };
+  run.begin();
+  run.ran([curved]);
+  assert.equal(TaskRun.describe([curved]), "drag@100,500->500,500(2pts,curve)");
+  assert.equal(run.isRepeat([curved]), true);
+  assert.equal(
+    run.isRepeat([{ action: "drag", x: 100, y: 500, x2: 500, y2: 500 }]),
+    false,
+  );
+  assert.equal(run.isRepeat([{ ...curved, curve: false }]), false);
+});

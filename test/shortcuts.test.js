@@ -596,8 +596,58 @@ test("drag validates start, end and optional hold duration", () => {
     { action: "drag", x: 100, y: 200, x2: 1001, y2: 200 },
     { action: "drag", x: 100, y: 200, x2: 500, y2: 200, seconds: 0.05 },
     { action: "drag", x: 100, y: 200, x2: 500, y2: 200, seconds: 6 },
+    { action: "drag", x: 100, y: 200, points: [] },
+    { action: "drag", x: 100, y: 200, points: [{ x: 1200, y: 200 }] },
+    {
+      action: "drag",
+      x: 100,
+      y: 200,
+      points: Array.from({ length: 65 }, () => ({ x: 200, y: 200 })),
+    },
   ])
     assert.throws(() => validate([bad]), /Invalid position|Invalid duration/);
+  assert.throws(
+    () =>
+      validate([
+        {
+          action: "drag",
+          x: 100,
+          y: 200,
+          x2: 300,
+          y2: 200,
+          curve: "yes",
+        },
+      ]),
+    /Invalid curve/,
+  );
+  assert.deepEqual(
+    validate([
+      {
+        action: "drag",
+        x: 100,
+        y: 500,
+        points: [
+          { x: 300, y: 200 },
+          { x: 500, y: 500 },
+        ],
+        curve: true,
+      },
+    ]),
+    [
+      {
+        action: "drag",
+        x: 100,
+        y: 500,
+        x2: 500,
+        y2: 500,
+        points: [
+          { x: 300, y: 200 },
+          { x: 500, y: 500 },
+        ],
+        curve: true,
+      },
+    ],
+  );
 });
 
 test("Invalid text names the action and expected type for model self-correction", () => {

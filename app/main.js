@@ -1840,17 +1840,19 @@ async function execute(steps, localOnly, resolveStep) {
     if (a === "drag") {
       if (!ownPointer || typeof driver.mouseButton !== "function")
         throw Error("Dragging is not supported on this computer yet.");
-      const to = {
+      const mapPoint = (pt) => ({
         x:
           bounds.x +
-          Math.min(bounds.width - 1, Math.round((s.x2 * bounds.width) / 1000)),
+          Math.min(bounds.width - 1, Math.round((pt.x * bounds.width) / 1000)),
         y:
           bounds.y +
           Math.min(
             bounds.height - 1,
-            Math.round((s.y2 * bounds.height) / 1000),
+            Math.round((pt.y * bounds.height) / 1000),
           ),
-      };
+      });
+      const points = s.points?.map(mapPoint);
+      const to = mapPoint({ x: s.x2, y: s.y2 });
       last = to;
       await shown;
       await check();
@@ -1859,6 +1861,10 @@ async function execute(steps, localOnly, resolveStep) {
       starts({ clicks: 1 });
       await pointer.drag(p, to, before.verify ?? check, {
         seconds: s.seconds,
+        points,
+        curve: !!s.curve,
+        bounds,
+        duringCheck: check,
       });
       driver.clicks?.();
       arrived = true;
