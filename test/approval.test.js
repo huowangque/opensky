@@ -133,7 +133,7 @@ test("the question names the action and shows the exact words", () => {
     { voice: true, keys: "⌘ ⇧ Return", platform: "darwin" },
   );
   assert.equal(send.title, "Send this?");
-  assert.match(send.details, /^“Hi”\nOpensky will click “Send” in Slack\.$/);
+  assert.match(send.details, /^“Hi”\nKestrel will click “Send” in Slack\.$/);
   assert.equal(send.no, "Don’t send");
   assert.equal(send.how, "Say “Allow” or “Don’t send”");
   const pay = question(

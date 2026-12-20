@@ -99,7 +99,7 @@ function refresh() {
       ? said
       : !$("sheet").hidden && $("sheet").dataset.kind === "reply"
         ? tr("Ask a follow-up…")
-        : hint || tr("Ask Opensky…");
+        : hint || tr("Ask Kestrel…");
   $("words").hidden = idle || paused || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
@@ -516,7 +516,7 @@ function capture() {
       .getDisplayMedia({ video: { frameRate: 24 }, audio: false })
       .catch((cause) => {
         if (v !== displayVersion) throw Error("Cancelled");
-        throw Error("Opensky couldn’t see the screen.", { cause });
+        throw Error("Kestrel couldn’t see the screen.", { cause });
       });
     if (v !== displayVersion) {
       s.getTracks().forEach((t) => t.stop());

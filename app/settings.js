@@ -196,10 +196,10 @@ const pages = {
       ),
       prefs.platform !== "linux" &&
         row(
-          tr("Show Opensky in"),
+          tr("Show Kestrel in"),
           "",
           segments(
-            tr("Show Opensky in"),
+            tr("Show Kestrel in"),
             [
               ["bar", tr(places[0])],
               ["dock", tr(places[1])],
@@ -394,7 +394,7 @@ const pages = {
       section("speech", tr("Speech service"), speechLine()),
       prefs.voice &&
         toggles(
-          tr("Start listening when Opensky opens"),
+          tr("Start listening when Kestrel opens"),
           prefs.hears === "ai" &&
             tr(
               "Your voice and screen go to {service} until you stop. This can cost money.",
@@ -599,7 +599,7 @@ const pages = {
           {
             value: "never",
             title: tr("Never"),
-            detail: tr("Opensky acts without checking with you."),
+            detail: tr("Kestrel acts without checking with you."),
           },
         ],
         prefs.reviewMode,
@@ -639,13 +639,13 @@ const pages = {
       return [
         tip(
           tr(
-            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.",
+            "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Kestrel.",
           ),
         ),
       ];
     return [
       caps(prefs.shortcutKeys),
-      tip(tr("Opens and hides Opensky from any app.")),
+      tip(tr("Opens and hides Kestrel from any app.")),
       two(btn("sec", tr("Change"), () => recordShortcut())),
     ];
   },
@@ -659,7 +659,14 @@ const pages = {
       section(
         "instructions",
         tr("Instructions"),
-        tr("How Opensky should work with you"),
+        tr("How Kestrel should work with you"),
+      ),
+      section(
+        "memory",
+        tr("Action memory"),
+        prefs.memory?.length
+          ? tr("{count} apps saved", { count: prefs.memory.length })
+          : tr("No apps saved yet"),
       ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),
@@ -764,9 +771,51 @@ const pages = {
       ),
     ];
   },
+  memory() {
+    const items = prefs.memory || [];
+    return [
+      items.length
+        ? h(
+            ".cmds",
+            null,
+            ...items.map(({ name, effective, avoid }) =>
+              h(
+                "div",
+                null,
+                h("bdi", null, name),
+                h(
+                  "span",
+                  null,
+                  tr("{effective} effective, {avoid} avoid", {
+                    effective,
+                    avoid,
+                  }),
+                ),
+              ),
+            ),
+          )
+        : tip(tr("No action memory saved yet.")),
+      tip(
+        tr(
+          "Saved locally without typed text, filenames, prompts, screenshots or coordinates.",
+        ),
+      ),
+      items.length > 0 &&
+        two(
+          btn(
+            "sec",
+            tr("Clear memory"),
+            quietly(async () => {
+              prefs = await sky.invoke("clearMemory");
+              go("memory");
+            }),
+          ),
+        ),
+    ];
+  },
   updates() {
     return [
-      row("Opensky " + prefs.version, prefs.updateProgress, ""),
+      row("Kestrel " + prefs.version, prefs.updateProgress, ""),
       prefs.packaged &&
         toggles(
           tr(prefs.updatesItself ? "Update automatically" : "Check every day"),
@@ -797,6 +846,7 @@ const titles = {
   more: ["More", "main"],
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
+  memory: ["Action memory", "more"],
   updates: ["Updates", "more"],
 };
 

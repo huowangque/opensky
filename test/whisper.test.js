@@ -133,7 +133,7 @@ test("a damaged installation says so and asks no other speech server", async () 
   try {
     await assert.rejects(
       ready("whisper", async () => assert.fail("Contacted another server")),
-      /Install Opensky again/,
+      /Install Kestrel again/,
     );
     assert.equal(launched.length, 0);
   } finally {
@@ -237,7 +237,7 @@ test("an incomplete installation falls back to a separate server", () => {
 test("voice problems never ask people to start a server", () => {
   const { translate } = require("../app/i18n");
   for (const text of [
-    "Voice couldn’t start. Try again, or reopen Opensky. You can still type.",
+    "Voice couldn’t start. Try again, or reopen Kestrel. You can still type.",
     "Voice couldn’t start. You can skip this and type, then try again later.",
     "Voice stopped unexpectedly. Try again.",
   ]) {

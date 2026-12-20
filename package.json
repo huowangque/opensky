@@ -1,16 +1,16 @@
 {
-  "name": "opensky",
-  "productName": "Opensky",
+  "name": "kestrel",
+  "productName": "Kestrel",
   "version": "0.9.6",
   "private": true,
-  "description": "Control your desktop by voice or text",
-  "author": "Saad Kamal and Opensky contributors",
+  "description": "Kestrel desktop automation copilot",
+  "author": "huowangque, Saad Kamal and contributors",
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
     "cli": "node bin/opensky-cli.js",
     "test": "node --test",
-    "pack": "npm run servers && electron-builder --dir --config.appId=app.opensky.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Opensky Dev\"",
+    "pack": "npm run servers && electron-builder --dir --config.appId=app.kestrel.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Kestrel Dev\"",
     "dist": "npm run servers && electron-builder",
     "servers": "node scripts/whisper.js && node scripts/llama.js",
     "whisper": "node scripts/whisper.js",
@@ -36,20 +36,13 @@
     "costs": "node scripts/costs.js"
   },
   "build": {
-    "appId": "app.opensky.desktop",
+    "appId": "app.kestrel.desktop",
     "files": [
       "app/**",
       "assets/**",
       "!node_modules/@tesseract.js-data/eng/4.0.0/**"
     ],
     "npmRebuild": false,
-    "publish": {
-      "provider": "generic",
-      "url": "https://github.com/saadkamal/opensky/releases/latest/download/",
-      "publisherName": [
-        "Monstar Lab Pte Ltd"
-      ]
-    },
     "mac": {
       "extraResources": [
         {
@@ -81,7 +74,7 @@
         "\\.(pak|bin|dat|car|asar|icns)$"
       ],
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Opensky listens while voice control is active."
+        "NSMicrophoneUsageDescription": "Kestrel listens while voice control is active."
       },
       "files": [
         "app/**",
@@ -156,7 +149,7 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Opensky-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Kestrel-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
@@ -168,7 +161,7 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
+      "artifactName": "Kestrel-${version}-win-${arch}-Setup.exe"
     }
   },
   "devDependencies": {

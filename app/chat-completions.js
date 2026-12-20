@@ -361,7 +361,7 @@ class ChatCompletions {
             role: "tool",
             tool_call_id: call.id,
             content:
-              `That exact input (${blocked}) already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the fresh screen and choose a different next step, or finish only if the goal is visibly complete.` +
+              `That exact input (${blocked}) already ran. Nothing was sent. Kestrel never repeats a click or keystroke automatically. Inspect the fresh screen and choose a different next step, or finish only if the goal is visibly complete.` +
               alternative,
           });
           if (messages.length > contextLimit)
@@ -428,7 +428,7 @@ class ChatCompletions {
             role: "tool",
             tool_call_id: call.id,
             content:
-              "Opensky stopped this batch because the target changed: " +
+              "Kestrel stopped this batch because the target changed: " +
               note +
               " Some earlier steps may already have run; remaining steps were skipped. Do not repeat any input that may have run. Inspect the attached fresh screen and choose the next safe step, or explain what the user must do.",
           });

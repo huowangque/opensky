@@ -212,7 +212,7 @@ class TaskRun {
       .filter(Boolean)
       .join(", ");
     const extra = skips ? `; ${skips}` : "";
-    return `Paused after ${this.round} rounds and ${this.actions} actions${extra} (${reason}). Opensky kept a task checkpoint and did not assume the task was finished. Reply "continue" to resume from the latest screen.`;
+    return `Paused after ${this.round} rounds and ${this.actions} actions${extra} (${reason}). Kestrel kept a task checkpoint and did not assume the task was finished. Reply "continue" to resume from the latest screen.`;
   }
 }
 

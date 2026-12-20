@@ -175,7 +175,7 @@ class OnDevice {
   }
   async start() {
     if (!this.server.available())
-      throw Error("The local model isn’t part of this version of Opensky.");
+      throw Error("The local model isn’t part of this version of Kestrel.");
     if (this.job)
       throw Error("The local model is still downloading. Try again soon.");
     if (!this.complete())

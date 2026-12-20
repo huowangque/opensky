@@ -1,6 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<defs><linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#66d7ff"/><stop offset=".55" stop-color="#268bff"/><stop offset="1" stop-color="#3844df"/></linearGradient></defs>
-<rect width="128" height="128" rx="32" fill="url(#sky)"/>
-<path fill="#fff" d="M18 87 65 29q4-5 7 1l37 57-38-24z"/>
-<path fill="#b8ebff" d="m38 95 33-24 23 17-24-6z"/>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0b1015"/>
+<stop offset=".52" stop-color="#064e3b"/>
+<stop offset="1" stop-color="#0e7490"/>
+</linearGradient>
+<linearGradient id="wing-hi" x1=".2" y1="0" x2=".9" y2="1">
+<stop offset="0" stop-color="#f5faf8"/>
+<stop offset="1" stop-color="#a7f3d0"/>
+</linearGradient>
+<linearGradient id="wing-lo" x1="0" y1="0" x2="1" y2=".9">
+<stop offset="0" stop-color="#67e8f9"/>
+<stop offset="1" stop-color="#10b981"/>
+</linearGradient>
+</defs>
+<rect width="128" height="128" rx="30" fill="url(#bg)"/>
+<rect x="4" y="4" width="120" height="120" rx="26" fill="none" stroke="#6ee7b7" stroke-opacity=".22" stroke-width="1.5"/>
+<path fill="url(#wing-hi)" d="M64 24 106 86 73 72 64 56 55 72 22 86Z"/>
+<path fill="url(#wing-lo)" d="M64 56 76 78 64 102 52 78Z"/>
+<path fill="#f5faf8" fill-opacity=".95" d="M64 24 73 72 64 56Z"/>
 </svg>

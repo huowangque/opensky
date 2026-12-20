@@ -66,7 +66,7 @@ function appKey(raw) {
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
-  return !key || key === "opensky" ? "" : key;
+  return !key || key === "opensky" || key === "kestrel" ? "" : key;
 }
 
 function taskTags(text) {
@@ -352,6 +352,15 @@ class ActionMemory {
       size += line.length + 1;
     }
     return kept.length > 1 ? kept.join("\n") : "";
+  }
+  list() {
+    return Object.keys(this.data.apps)
+      .sort()
+      .map((name) => ({
+        name,
+        effective: this.data.apps[name].effective.length,
+        avoid: this.data.apps[name].avoid.length,
+      }));
   }
   summary() {
     const names = Object.keys(this.data.apps).sort();

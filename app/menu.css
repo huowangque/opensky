@@ -1,14 +1,19 @@
 /* Opensky’s own menu, below its icon. See design/COMPONENTS.md. */
 #menu {
   border-radius: var(--radius-tile);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    0 14px 36px -8px var(--color-shadow);
   padding: 6px;
   width: 250px;
 }
 #menu header {
   align-items: center;
+  border-bottom: 1px solid var(--color-line);
   display: flex;
   gap: 10px;
-  padding: 8px 9px 11px;
+  margin-bottom: 4px;
+  padding: 8px 9px 10px;
 }
 #menu header img {
   border-radius: var(--radius-control);
@@ -52,6 +57,7 @@
 #menu button:hover,
 #menu button:focus-visible {
   background: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-line);
   outline: 0;
 }
 #menu button span {

@@ -140,11 +140,19 @@ svg.i {
 }
 .rnd.mic {
   background: linear-gradient(
-    160deg,
+    145deg,
     var(--color-ice),
-    var(--color-sky) 60%,
+    var(--color-sky) 55%,
     var(--color-indigo)
   );
+  color: var(--color-on-light);
+  transition:
+    box-shadow var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+.rnd.mic:hover {
+  box-shadow: 0 0 14px var(--color-glow);
+  transform: scale(1.04);
 }
 .rnd.stop {
   background: var(--color-primary);

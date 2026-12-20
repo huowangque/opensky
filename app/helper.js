@@ -9,7 +9,7 @@ $("tile").ondragstart = (event) => {
 // below the list adds it.
 $("tile").onclick = () => {
   $("text").textContent = tr(
-    "Press + below the list, then choose Opensky. Finder shows where it is.",
+    "Press + below the list, then choose Kestrel. Finder shows where it is.",
   );
   sky.send("reveal");
 };
@@ -25,12 +25,12 @@ sky.invoke("setup", "helperKind").then(async (now) => {
   const prefs = await sky.invoke("settings");
   setPlatform(prefs.platform);
   setUiLanguage(prefs.locale);
-  $("title").textContent = tr("Drag Opensky into the list");
+  $("title").textContent = tr("Drag Kestrel into the list");
   $("text").textContent = tr(
     kind === "ctl"
       ? "This turns on “Click and type”. Your Mac may ask for Touch ID."
       : "This turns on “See your screen”. If your Mac offers “Quit & Reopen”, choose it.",
   );
   $("later").textContent = tr("Not now");
-  $("tile").setAttribute("aria-label", tr("Add Opensky to the list"));
+  $("tile").setAttribute("aria-label", tr("Add Kestrel to the list"));
 });
