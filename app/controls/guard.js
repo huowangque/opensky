@@ -43,7 +43,7 @@ function needsReview(step) {
 const mutates = (s) =>
   s.action.includes("click") ||
   ["drag", "type", "press", "scroll", "open", "open_file"].includes(s.action);
-function signature({ action, x, y, dy, text }, item) {
+function signature({ action, x, y, x2, y2, seconds, dy, text }, item) {
   if (action.includes("click")) {
     if (!item) {
       return Number.isFinite(x) && Number.isFinite(y)
@@ -52,6 +52,15 @@ function signature({ action, x, y, dy, text }, item) {
     }
     return JSON.stringify([action, item.target.window, item.target.control.id]);
   }
+  if (action === "drag")
+    return JSON.stringify([
+      action,
+      Math.round(x),
+      Math.round(y),
+      Math.round(x2),
+      Math.round(y2),
+      seconds ?? null,
+    ]);
   if (action === "scroll") return JSON.stringify([action, dy]);
   return JSON.stringify([action, text]);
 }

@@ -677,3 +677,61 @@ test("history keeps up to 16 messages and appends redacted action summaries", as
   for (let i = 0; i < 10; i++) await client.ask("Question " + i);
   assert.equal(client.history.length, 16);
 });
+
+test("a no-visible-effect guard pause returns feedback instead of crashing immediately", async () => {
+  const errors = [],
+    answers = [],
+    requests = [];
+  let frames = 0,
+    calls = 0;
+  const client = makeClient(async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    calls++;
+    if (calls <= 2)
+      return Response.json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              tool_calls: [
+                {
+                  id: "call-" + calls,
+                  type: "function",
+                  function: {
+                    name: "desktop",
+                    arguments: JSON.stringify({
+                      steps: [
+                        {
+                          action: "drag",
+                          x: 100,
+                          y: 100,
+                          x2: 200,
+                          y2: 200,
+                          effect: "none",
+                        },
+                      ],
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    return Response.json({ choices: [{ message: { content: "已换方案" } }] });
+  }, errors);
+  client.frame = async () => "image-" + ++frames;
+  client.act = async () => {
+    if (calls === 1) throw Error("Paused · That action had no visible effect.");
+    return "ok";
+  };
+  client.done = (answer) => answers.push(answer);
+  await client.ask("画一条线");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, ["已换方案"]);
+  assert.equal(frames, 3);
+  assert.match(
+    requests[1].messages.at(-2).content,
+    /no visible effect earlier.*No input was sent/i,
+  );
+});

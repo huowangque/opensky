@@ -1044,3 +1044,33 @@ test("foreground click falls back to a point lookup when the snapshot misses a c
   assert.equal(seenProposal, undefined);
   assert.equal(harmless.target.control.id, "local-only-id");
 });
+
+test("distinct drags are not blocked by an earlier unverified drag signature", async () => {
+  const { guard } = setup({
+    snapshot: () => view(),
+    reviewMode: () => "matters",
+    platform: "win32",
+  });
+  const firstDrag = {
+    action: "drag",
+    x: 100,
+    y: 200,
+    x2: 300,
+    y2: 200,
+    effect: "none",
+  };
+  const secondDrag = {
+    action: "drag",
+    x: 500,
+    y: 400,
+    x2: 700,
+    y2: 450,
+    effect: "none",
+  };
+  await guard.observe("before");
+  await guard.before(firstDrag, noop);
+  await guard.after(firstDrag, false, { arrived: true, settle: false });
+  await guard.observe("before");
+  await assert.rejects(guard.before(firstDrag, noop), /no visible effect/);
+  await guard.before(secondDrag, noop);
+});

@@ -10,6 +10,7 @@ const recentMessages = 6;
 const historyLimit = 16;
 const targetChanged =
   /^Paused · The target changed(?: after a click)?\. Ask again\.$/;
+const noVisibleEffect = /^Paused · That action had no visible effect\.$/;
 
 function compactContext(messages, system, base, task) {
   messages.splice(
@@ -334,8 +335,29 @@ class ChatCompletions {
           result = await this.act(checked);
         } catch (e) {
           if (turn.signal.aborted) return;
-          if (!task || e?.reason === "user" || !targetChanged.test(e?.message))
-            throw e;
+          if (!task || e?.reason === "user") throw e;
+          if (noVisibleEffect.test(e?.message)) {
+            const blocked = TaskRun.describe(checked);
+            if (task.stalls >= task.maxRejections)
+              return this.pauseTask(
+                text,
+                task,
+                blocked ? "no visible effect: " + blocked : "no visible effect",
+              );
+            task.stalled(
+              `Blocked repeat (${blocked}) because the same action had no visible effect earlier.`,
+            );
+            messages.at(-1).content.splice(1);
+            messages.push(message, {
+              role: "tool",
+              tool_call_id: call.id,
+              content: `Blocked (${blocked}): the same action had no visible effect earlier. No input was sent. Inspect the attached fresh screen and choose a different step or tool, or stop and explain what is blocking progress.`,
+            });
+            if (messages.length > contextLimit)
+              compactContext(messages, system, baseSystem, task);
+            continue;
+          }
+          if (!targetChanged.test(e?.message)) throw e;
           const detail = e?.detail ? ` [${e.detail}]` : "";
           const note = e.message + detail;
           task.interrupted(checked, note);
