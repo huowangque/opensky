@@ -1232,10 +1232,11 @@ function finish(message, kind = "done") {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
     clearTimeout(idleTimer);
+    const idleMs = hearsDirectly() || provider() === "minicpm" ? 90000 : 600000;
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, idleMs);
   }
 }
 // Only monitor physical input while a model is deciding what to do.

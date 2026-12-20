@@ -628,3 +628,52 @@ test("a stream that outlasts the request deadline reports a timeout", async () =
   await client.ask("What is on screen?");
   assert.deepEqual(errors, ["Custom gateway 响应超时。请重试。"]);
 });
+
+test("history keeps up to 16 messages and appends redacted action summaries", async () => {
+  const errors = [],
+    answers = [];
+  let turn = 0;
+  const client = makeClient(async () => {
+    turn++;
+    if (turn === 1)
+      return Response.json({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              tool_calls: [
+                {
+                  id: "call-1",
+                  type: "function",
+                  function: {
+                    name: "desktop",
+                    arguments: JSON.stringify({
+                      steps: [
+                        { action: "open", text: "doubao", effect: "none" },
+                        { action: "type", text: "secret-text", effect: "none" },
+                      ],
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    return Response.json({
+      choices: [{ message: { content: "已打开并输入" } }],
+    });
+  }, errors);
+  client.act = async () => "ok";
+  client.done = (answer) => answers.push(answer);
+  await client.ask("打开豆包并输入你好");
+  assert.deepEqual(errors, []);
+  assert.equal(answers[0], "已打开并输入");
+  const saved = client.history.at(-1).content;
+  assert.match(saved, /open\(doubao\)/);
+  assert.match(saved, /type\(11 chars\)/);
+  assert.doesNotMatch(saved, /secret-text/);
+
+  for (let i = 0; i < 10; i++) await client.ask("Question " + i);
+  assert.equal(client.history.length, 16);
+});

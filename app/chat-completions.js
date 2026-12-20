@@ -7,6 +7,7 @@ const TaskRun = require("./task-run");
 
 const contextLimit = 18;
 const recentMessages = 6;
+const historyLimit = 16;
 const targetChanged =
   /^Paused · The target changed(?: after a click)?\. Ask again\.$/;
 
@@ -236,11 +237,20 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
+          const summary =
+            task && (task.actions > 0 || task.totalInterruptions > 0)
+              ? task.brief()
+              : "";
           this.history = [
             ...this.history,
             { role: "user", content: text || "Previous spoken request" },
-            { role: "assistant", content: message.content },
-          ].slice(-8);
+            {
+              role: "assistant",
+              content: summary
+                ? message.content + "\n\n[Task context: " + summary + "]"
+                : message.content,
+            },
+          ].slice(-historyLimit);
           let answer = message.content;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
@@ -378,7 +388,7 @@ class ChatCompletions {
       ...this.history,
       { role: "user", content: text || "Previous spoken request" },
       { role: "assistant", content: note },
-    ].slice(-8);
+    ].slice(-historyLimit);
     this.done(note);
   }
   // Services with another request format replace these two.

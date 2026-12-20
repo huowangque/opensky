@@ -46,7 +46,7 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 
 ### Long running tool tasks
 
-On OpenAI-compatible API connections, a task may use up to 48 tool rounds or four minutes. When an older exchange is compacted, the same provider also receives a local task ledger in the system message. It contains the user’s goal, round count, action types, click coordinates, opened app names, keyboard chords, scroll amounts and bounded local action feedback. Typed text and label text are represented only by a character count. The ledger lives in process memory, is not written to disk and is not sent anywhere except the provider already handling that request. A pause checkpoint is stored in the existing in-memory conversation history, so no new file or saved value is created.
+On OpenAI-compatible API connections, a task may use up to 48 tool rounds or four minutes. When an older exchange is compacted, the same provider also receives a local task ledger in the system message. It contains the user’s goal, round count, action types, click coordinates, opened app names, keyboard chords, scroll amounts and bounded local action feedback. Typed text and label text are represented only by a character count. The ledger lives in process memory, is not written to disk and is not sent anywhere except the provider already handling that request. A pause checkpoint is stored in the existing in-memory conversation history (up to 16 messages, including redacted action summaries; cleared after 10 minutes idle for turn-based connections or 90 seconds for live audio), so no new file or saved value is created.
 
 ### Custom gateways
 

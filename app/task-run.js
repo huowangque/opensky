@@ -178,6 +178,11 @@ class TaskRun {
       ...lines,
     ].join("\n");
   }
+  brief(recent = 6) {
+    const notes = this.lines.slice(-recent);
+    if (!notes.length) return "";
+    return `Actions taken (${this.actions}): ${notes.join("; ")}`.slice(0, 600);
+  }
   checkpoint(reason = "round budget reached") {
     const skips = [
       this.totalRejections && `${this.totalRejections} rejected`,

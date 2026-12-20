@@ -183,3 +183,29 @@ test("Ollama and Studio still check the model and return ordinary text without a
     assert.deepEqual([f.frames, f.actions, f.hints], [[], [], []]);
   }
 });
+
+test("Chinese follow-ups reuse history only when non-visual and non-action", () => {
+  for (const text of [
+    "我刚才问的是什么？",
+    "你刚才推荐的是哪个？",
+    "上一次的回答是什么",
+    "你记得我刚才说了什么吗",
+    "再说一遍刚才的回答",
+    "不对，我是说豆包。",
+    "为什么你总是理解错",
+  ]) {
+    assert.equal(conversation(text, [], ""), undefined, text);
+    assert.deepEqual(conversation(text, prior, "").slice(1), [
+      ...prior,
+      { role: "user", content: text },
+    ]);
+  }
+  for (const text of [
+    "哪个？",
+    "我刚才说屏幕上的什么？",
+    "不对，点击左边的按钮。",
+    "你刚才打开了哪个窗口？",
+    "再说一遍，顺便发送消息。",
+  ])
+    assert.equal(conversation(text, prior, ""), undefined, text);
+});
