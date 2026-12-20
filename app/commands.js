@@ -50,9 +50,20 @@ function appName(text) {
     .replace(/\.app$/, "");
   return Object.hasOwn(aliases, name) ? aliases[name] : name;
 }
+function windowsAppName(name) {
+  if (
+    !name ||
+    name.length > 100 ||
+    ["__proto__", "prototype", "constructor"].includes(name) ||
+    /[\\/\0\r\n]/.test(name) ||
+    /^[a-z][a-z0-9+.-]*:/i.test(name)
+  )
+    throw Error("Invalid app name");
+  return name;
+}
 // Every desktop driver accepts these chords.
 const chordPattern =
-  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
+  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown|f(?:1[0-2]|[1-9])|insert|meta)";
 const chordOnly = new RegExp("^" + chordPattern + "$", "i");
 // Models and people spell the same keys many ways. Map every alias onto a
 // canonical chord the drivers and chordPattern already accept.
@@ -72,6 +83,7 @@ const aliasKeys = {
   cr: "enter",
   esc: "escape",
   del: "delete",
+  ins: "insert",
   bs: "backspace",
   spacebar: "space",
   "space bar": "space",
@@ -300,7 +312,8 @@ const tool = {
               type: "string",
               description:
                 "Literal typing, label, shortcut or app name: " +
-                appNames.join(", "),
+                appNames.join(", ") +
+                ". On Windows, open accepts any installed Start-menu app name.",
             },
             dy: {
               type: "integer",
@@ -322,7 +335,7 @@ const tool = {
     },
   },
 };
-function validate(steps) {
+function validate(steps, platform = process.platform) {
   if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
     throw Error(`Expected 1–${maxSteps} actions`);
   for (const s of steps) {
@@ -334,13 +347,20 @@ function validate(steps) {
     )
       throw Error("Invalid text");
     if (a === "open") {
+      if (platform === "win32" && /[\r\n\0]/.test(s.text))
+        throw Error("Invalid app name");
       const name = appName(s.text);
-      if (!appNames.includes(name)) throw Error("Unsupported app");
+      if (platform === "win32") {
+        if (!appNames.includes(name)) windowsAppName(name);
+      } else if (!Object.hasOwn(programs, name) && !folders.includes(name))
+        throw Error("Unsupported app");
       s.text = name;
     }
     if (a === "press") {
       s.text = normalizeShortcut(s.text);
-      if (!chordOnly.test(s.text)) throw Error("Unsupported shortcut");
+      const parts = s.text.split("+");
+      if (!chordOnly.test(s.text) || new Set(parts).size !== parts.length)
+        throw Error("Unsupported shortcut");
     }
     if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
       throw Error("Invalid scroll amount");

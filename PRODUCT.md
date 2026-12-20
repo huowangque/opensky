@@ -125,11 +125,11 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 
 | Action | What it does | Limits |
 | --- | --- | --- |
-| `open` | Opens an app or one of five folders | Only names on [the list](app/commands.js). Nothing else can be started |
+| `open` | Opens an app or one of five folders | Other desktops use [the fixed list](app/commands.js). Windows also resolves installed Start-menu apps by name |
 | `move` | Points the mouse somewhere, for menus that open on hover | Inside the shared screen |
 | `click`, `double_click`, `right_click` | Clicks | Inside the shared screen |
 | `scroll` | Scrolls up or down | 3,000 at most |
-| `press` | Presses keys, such as Command + C | Only keys on a fixed list |
+| `press` | Presses keys, such as Command + C | Named keys, letters and digits, F1–F12, Insert, and a lone Windows or Super key |
 | `type` | Types text | 5,000 characters |
 | `label`, `box`, `line` | Points something out to you | They never click |
 | `copy_region` | Copies part of the screen to the clipboard | |
@@ -146,10 +146,11 @@ With every step, the AI must also say what the step causes: pay, delete, send, m
 | **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
-| **RUN-5** | With an API key or your own server, Opensky pauses after 20 rounds with the AI, so it can’t go on forever. |
+| **RUN-5** | OpenAI-compatible API connections pause after 48 tool rounds or four minutes, whichever comes first. The pause keeps a resumable checkpoint in the conversation. Live voice, local vision and ChatGPT subscription loops keep their existing 20-round limits. |
 | **RUN-6** | When it isn’t listening, Opensky closes the connection to the AI 90 seconds after your last request. |
+| **RUN-7** | A rejected batch may be returned to the model only when validation proved that no input ran; the same captured frame is reused for that correction. An executed click, typing batch or key chord is never repeated automatically. Longer loops compact old exchanges and keep a bounded local task ledger that records what ran, without copying typed text. |
 
-**Code and tests.** [main.js](app/main.js) decides what happens and carries out each step. [commands.js](app/commands.js) recognizes commands and checks every batch. Tests: [core](test/core.test.js), [typed command](test/typed-command.test.js), [chat completions](test/chat-completions.test.js).
+**Code and tests.** [main.js](app/main.js) decides what happens and carries out each step. [commands.js](app/commands.js) recognizes commands and checks every batch. [task-run.js](app/task-run.js) keeps the bounded ledger. Tests: [core](test/core.test.js), [typed command](test/typed-command.test.js), [chat completions](test/chat-completions.test.js), [task run](test/task-run.test.js).
 
 ## Setup
 
@@ -468,7 +469,7 @@ Opensky understands many short requests by itself. They run at once, don’t nee
 | **CMD-3** | Built-in commands that you say or type run without a question, because you asked for exactly that. |
 | **CMD-4** | What comes after `type` is typed as it is, even if it looks like a command. |
 | **CMD-5** | “A little more” only works within 15 seconds of scrolling, and it scrolls the same way. |
-| **CMD-6** | `open` only starts apps on a fixed list. Opensky never searches for a program by a name it was given. On Windows it checks Chrome’s standard system folders first, then the current user’s installation. |
+| **CMD-6** | Built-in `open` only starts names on a fixed list. On Windows, an AI-proposed `open` may name any installed Start-menu app. Opensky reads the Start menu locally, matches a display name, common alias or unique fragment, and launches only the returned app identifier through Explorer with no arguments. It never passes a model name to a shell, and rejects paths, URIs, documents, sites and uninstallers. Fixed Windows apps keep their standard-folder routes. |
 | **CMD-7** | “Press Command A” and “Press Command+A” mean the same local shortcut. A shortcut must end with exactly one key, which can have a name like “Page Down”. |
 
 ### Screens

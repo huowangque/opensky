@@ -1,7 +1,8 @@
-const { spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { statSync, realpathSync } = require("node:fs");
 const { win32: path } = require("node:path");
+const { promisify } = require("node:util");
 
 const office = (exe) => [
   "Microsoft Office/root/Office16/" + exe,
@@ -28,6 +29,139 @@ const apps = {
   teams: { label: "Teams", id: "MSTeams_8wekyb3d8bbwe!MSTeams" },
 };
 const windowsApps = Object.freeze(Object.keys(apps));
+
+// Start-menu display names follow Windows language. Each alias lists the
+// names or executable words used by the common localized registrations.
+const startAliases = {
+  wechat: ["WeChat", "Weixin", "微信"],
+  weixin: ["Weixin", "微信"],
+  wecom: ["WeCom", "WXWork", "企业微信"],
+  doubao: ["Doubao", "豆包"],
+  paint: ["Paint", "画图"],
+  cmd: ["Command Prompt", "命令提示符", "cmd.exe"],
+  "command prompt": ["Command Prompt", "命令提示符", "cmd.exe"],
+  "task manager": ["Task Manager", "任务管理器"],
+  "control panel": ["Control Panel", "控制面板"],
+  "media player": ["Media Player", "媒体播放器"],
+  clock: ["Clock", "时钟"],
+  photos: ["Photos", "照片"],
+  "snipping tool": ["Snipping Tool", "截图工具"],
+  "sticky notes": ["Sticky Notes", "便笺"],
+};
+const ignoredStartApp = (entry) =>
+  /^(?:uninstall\b|卸载|deactivate\b|remove\b)/i.test(entry.Name) ||
+  /^(?:https?:|mailto:)/i.test(entry.AppID) ||
+  /\.(?:url|txt|html?|chm|pdf|msi|md)$/i.test(entry.AppID);
+const foldAppName = (value) =>
+  String(value)
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\.exe$/i, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+let startCache;
+async function listStartApps({
+  refresh = false,
+  env = process.env,
+  exec = promisify(execFile),
+} = {}) {
+  if (!refresh && startCache) return startCache;
+  const shell = path.join(
+    env.SystemRoot || "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+  const script =
+    "[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);" +
+    "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress";
+  try {
+    const { stdout } = await exec(
+      shell,
+      ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 15000,
+        maxBuffer: 1024 * 1024,
+      },
+    );
+    const parsed = JSON.parse(stdout.replace(/^\uFEFF/, ""));
+    startCache = (Array.isArray(parsed) ? parsed : [parsed])
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.Name === "string" &&
+          typeof entry.AppID === "string",
+      )
+      .map((entry) => ({
+        Name: entry.Name.trim(),
+        AppID: entry.AppID.trim(),
+      }))
+      .filter((entry) => entry.Name && entry.AppID && !ignoredStartApp(entry));
+    return startCache;
+  } catch (cause) {
+    throw new Error("Could not read the Windows Start-menu apps.", { cause });
+  }
+}
+
+async function resolveInstalledApp(name, { list = listStartApps } = {}) {
+  const raw = String(name).normalize("NFKC").trim();
+  if (!raw || raw.length > 100 || /[\r\n\0]/.test(raw))
+    throw Error("Invalid app name");
+  const key = foldAppName(raw);
+  const terms = (Object.hasOwn(startAliases, key) ? startAliases[key] : [raw])
+    .map(foldAppName)
+    .filter(Boolean);
+  const entries = await list();
+  const exact = entries.find((entry) =>
+    terms.includes(foldAppName(entry.Name)),
+  );
+  if (exact) return exact;
+  const partial = entries.filter((entry) => {
+    const haystack = foldAppName(entry.Name + " " + entry.AppID);
+    return terms.some((term) => haystack.includes(term));
+  });
+  const unique = [
+    ...new Map(partial.map((entry) => [entry.AppID, entry])).values(),
+  ];
+  if (unique.length === 1) return unique[0];
+  if (!unique.length)
+    throw Error('No installed Start-menu app matches "' + raw + '".');
+  throw Error(
+    'App name "' +
+      raw +
+      '" is ambiguous: ' +
+      unique
+        .slice(0, 5)
+        .map((entry) => entry.Name)
+        .join(", ") +
+      ". Use a more specific name.",
+  );
+}
+
+// Explorer resolves only an identifier returned by Get-StartApps. The query
+// never enters a shell, and no arguments are appended to the launched app.
+async function openInstalledApp(
+  name,
+  { list = listStartApps, env = process.env, run = spawn } = {},
+) {
+  const entry = await resolveInstalledApp(name, { list });
+  const explorer = path.join(env.SystemRoot || "C:\\Windows", "explorer.exe");
+  try {
+    const child = run(explorer, ["shell:AppsFolder\\" + entry.AppID], {
+      detached: true,
+      stdio: "ignore",
+      shell: false,
+    });
+    await once(child, "spawn");
+    child.unref();
+  } catch (cause) {
+    throw new Error("Could not open " + entry.Name + ".", { cause });
+  }
+}
 
 function isFile(file) {
   try {
@@ -109,4 +243,10 @@ async function openWindowsApp(
   }
 }
 
-module.exports = { windowsApps, openWindowsApp };
+module.exports = {
+  windowsApps,
+  openWindowsApp,
+  listStartApps,
+  resolveInstalledApp,
+  openInstalledApp,
+};

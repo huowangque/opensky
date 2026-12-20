@@ -61,6 +61,8 @@ Opensky stores names and step templates as plain text in `workflows.json` in its
 | `open whatsapp` · `open teams` | On Windows, Opensky opens the packaged version registered for your account. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |
 
+On Windows, an AI-proposed `open` also accepts any program registered in the Start menu. Use its display name, a common alias such as `doubao`, `wechat`, `paint` or `task manager`, or a unique fragment. Opensky reads the Start-menu list locally and sends only the matched app identifier to Explorer, with no arguments. Windows apps with a dedicated route above keep using it. Paths, URIs, documents, websites and uninstallers are rejected; an ambiguous name asks for a more specific one.
+
 ## Move around
 
 | Type | What happens |
@@ -71,6 +73,7 @@ Opensky stores names and step templates as plain text in `workflows.json` in its
 | `再滚动一点` · `再滾動一點` · `再捲動一點` | The same follow-up works with **Language** set to Automatic or Chinese. Try `向下滚动`, then `再滚动一点`. |
 | `scroll to the top` · `scroll to the bottom` | Jump to the beginning or end in the focused app. |
 | `page up` · `page down` · `press the left arrow key` | Send a page key or any of the four arrows. ChatGPT with local Whisper can send a single arrow key without taking a screenshot. |
+| `press f5` · `press ctrl+insert` · `press win` | Send F1–F12, Insert or a lone Windows/Super key. Up to four modifiers can precede one final key. Repeated modifiers and unsupported keys are rejected before any action runs. |
 | `按向左键` · `按下向右鍵` | Set **Language** to Automatic or Chinese to send one arrow key. Use 左, 右, 上 or 下 in either script. |
 | `click` · `double click` · `right click` | Click at the current pointer. Place the pointer first, then submit with Enter. |
 | `switch apps` | Send Command+Tab on Mac or Alt+Tab on Windows and Linux. |

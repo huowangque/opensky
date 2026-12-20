@@ -3,6 +3,19 @@ const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
+const TaskRun = require("./task-run");
+
+const contextLimit = 18;
+const recentMessages = 6;
+
+function compactContext(messages, system, base, task) {
+  messages.splice(
+    0,
+    messages.length,
+    { ...system, content: base + "\n\n" + task.snapshot() },
+    ...messages.slice(-recentMessages),
+  );
+}
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -134,13 +147,43 @@ class ChatCompletions {
           }
         : { type: "text", text };
       const seen = new Set();
-      for (let i = 0; i < 20; i++) {
+      const prior = this.history.at(-2);
+      const resume =
+        !dialogue &&
+        prior?.role === "user" &&
+        typeof prior.content === "string" &&
+        this.history.at(-1)?.content?.includes("task checkpoint");
+      const task = dialogue
+        ? null
+        : new TaskRun(
+            resume
+              ? prior.content + "\nContinue: " + (text || "")
+              : text || "Continue the previous request",
+          );
+      const system = dialogue ? null : messages[0];
+      const baseSystem = system?.content;
+      let cachedFrame = null,
+        cachedHint = null;
+      for (let i = 0; i < TaskRun.defaults.maxRounds; i++) {
+        if (task?.expired())
+          return this.pauseTask(
+            text,
+            task,
+            task.round >= task.maxRounds
+              ? "round budget reached"
+              : "time budget reached",
+          );
+        task?.begin();
         this.arm();
+        let url, hint;
         if (!dialogue) {
           this.status("Looking…");
-          const url = await this.frame();
-          if (turn.signal.aborted) return;
-          const hint = this.observe && (await this.observe(url));
+          url = cachedFrame || (await this.frame());
+          hint =
+            cachedFrame && url === cachedFrame
+              ? cachedHint
+              : this.observe && (await this.observe(url));
+          cachedFrame = cachedHint = null;
           if (turn.signal.aborted) return;
           const content = [
             i
@@ -215,23 +258,67 @@ class ChatCompletions {
         const call = message.tool_calls[0];
         if (typeof call.id !== "string" || seen.has(call.id))
           throw Error("Paused · Duplicate tool request.");
-        seen.add(call.id);
         let parsed;
         try {
           parsed = JSON.parse(call.function.arguments);
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
         }
-        const result = await this.act(validate(parsed?.steps));
+        let checked;
+        try {
+          checked = validate(parsed?.steps);
+        } catch (e) {
+          if (!task || task.rejections >= task.maxRejections) throw e;
+          task.rejected(e.message);
+          messages.at(-1).content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content:
+              "Rejected before running any step: " +
+              e.message +
+              ". No input was sent. Inspect the attached current screen and return a corrected desktop call for the same user request, or explain why it cannot be done.",
+          });
+          cachedFrame = url;
+          cachedHint = hint;
+          if (messages.length > contextLimit)
+            compactContext(messages, system, baseSystem, task);
+          continue;
+        }
+        if (task.isRepeat(checked) && !task.mayRepeat(checked)) {
+          if (task.stalls >= task.maxRejections)
+            return this.pauseTask(text, task, "repeated-input guard");
+          task.stalled(
+            "The exact input batch already ran. Nothing was sent by the guard.",
+          );
+          messages.at(-1).content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content:
+              "That exact input already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the attached updated screen and choose a different next step, or finish only if the goal is visibly complete.",
+          });
+          cachedFrame = url;
+          cachedHint = hint;
+          if (messages.length > contextLimit)
+            compactContext(messages, system, baseSystem, task);
+          continue;
+        }
+        seen.add(call.id);
+        const result = await this.act(checked);
         if (turn.signal.aborted) return;
+        task.ran(checked, result || "");
         messages.at(-1).content.splice(1);
         messages.push(message, {
           role: "tool",
           tool_call_id: call.id,
           content: result || "Executed",
         });
+        if (messages.length > contextLimit)
+          compactContext(messages, system, baseSystem, task);
       }
-      throw Error("Paused after 20 steps.");
+      if (task) return this.pauseTask(text, task);
+      throw Error("Paused after 48 steps.");
     } catch (e) {
       if (turn.signal.aborted) return;
       this.fail(
@@ -240,6 +327,15 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  pauseTask(text, task, reason) {
+    const note = task.checkpoint(reason);
+    this.history = [
+      ...this.history,
+      { role: "user", content: text || "Previous spoken request" },
+      { role: "assistant", content: note },
+    ].slice(-8);
+    this.done(note);
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {

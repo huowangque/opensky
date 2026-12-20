@@ -66,7 +66,7 @@ test("allow only named folders and apps, including polite spoken requests", () =
     assert.equal(local(input), undefined, input);
   assert.throws(
     () => validate([{ action: "open", text: "/tmp" }]),
-    /Unsupported app/,
+    /Unsupported app|Invalid app name/,
   );
 });
 
@@ -131,7 +131,14 @@ test("Chinese arrow commands send one key only for an exact request", () => {
 });
 
 test("model shortcuts are checked before any step in the batch runs", () => {
-  for (const text of ["f5", "shift", "alt+", "a+b", "ctrl+--help", "__proto__"])
+  for (const text of [
+    "f13",
+    "shift",
+    "alt+",
+    "a+b",
+    "ctrl+--help",
+    "__proto__",
+  ])
     assert.throws(
       () =>
         validate([
@@ -146,6 +153,38 @@ test("model shortcuts are checked before any step in the batch runs", () => {
     validate([{ action: "press", text }]);
     chord(text);
   }
+});
+test("function keys, Insert and a lone Windows or Super key are real shortcuts", () => {
+  for (const [input, canonical] of [
+    ["press f1", "f1"],
+    ["press F5", "f5"],
+    ["press f12", "f12"],
+    ["press insert", "insert"],
+    ["press win", "meta"],
+    ["press super", "meta"],
+    ["press Shift+F10", "shift+f10"],
+    ["press ctrl+insert", "ctrl+insert"],
+  ]) {
+    assert.deepEqual(local(input), { action: "press", text: canonical }, input);
+    validate([{ action: "press", text: canonical }]);
+    chord(canonical);
+  }
+  for (const text of [
+    "f0",
+    "f13",
+    "shift",
+    "ctrl",
+    "alt",
+    "primary",
+    "meta+meta",
+    "ctrl+ctrl+a",
+    "insertion",
+  ])
+    assert.throws(
+      () => validate([{ action: "press", text }]),
+      /Unsupported shortcut/,
+      text,
+    );
 });
 test("normalizeShortcut maps common aliases onto keys every driver supports", () => {
   for (const [value, expected] of [
@@ -192,7 +231,7 @@ test("normalizeShortcut keeps every component, leaving empty ones invalid", () =
     ["a+b", "a+b"],
   ])
     assert.equal(normalizeShortcut(value), normalized, value);
-  for (const text of ["f5", "shift", "ctrl+--help", "__proto__", "plus"])
+  for (const text of ["f13", "shift", "ctrl+--help", "__proto__", "plus"])
     assert.throws(
       () => validate([{ action: "press", text }]),
       /Unsupported shortcut/,
@@ -216,13 +255,16 @@ test("press commands accept key aliases and stay strict about non-chords", () =>
     ["press Option + Arrow Right", "alt+right"],
     ["Hey Opensky, press cmd+tab.", "primary+tab"],
     ["press del", "delete"],
+    ["press f5", "f5"],
+    ["press ins", "insert"],
+    ["press win", "meta"],
   ]) {
     const step = local(input);
     assert.deepEqual(step, { action: "press", text }, input);
     validate([step]);
     chord(step.text);
   }
-  for (const input of ["press enter then click", "press shift", "press f5"])
+  for (const input of ["press enter then click", "press shift", "press f13"])
     assert.equal(local(input), undefined, input);
 });
 test("spoken modifiers keep an exact shortcut local without widening the model contract", () => {
@@ -508,12 +550,9 @@ test("open accepts listed programs in any case and common aliases", () => {
   }
 });
 
-test("open still rejects web addresses and anything unlisted", () => {
+test("open rejects paths, addresses and reserved names on every desktop", () => {
   for (const text of [
-    "YouTube",
-    "youtube.com",
     "https://www.youtube.com/",
-    "chrome.exe",
     "/tmp",
     "__proto__",
     "file:///etc/passwd",
@@ -521,9 +560,22 @@ test("open still rejects web addresses and anything unlisted", () => {
     "ms-settings:",
     "Constructor",
   ])
-    assert.throws(
-      () => validate([{ action: "open", text }]),
-      /Unsupported app/,
-      text,
-    );
+    for (const platform of ["win32", "darwin", "linux"])
+      assert.throws(
+        () => validate([{ action: "open", text }], platform),
+        /Unsupported app|Invalid app name/,
+        platform + ": " + text,
+      );
+});
+
+test("plain unlisted names are Windows Start-menu candidates only", () => {
+  for (const text of ["YouTube", "youtube.com", "chrome.exe"])
+    for (const platform of ["darwin", "linux"])
+      assert.throws(
+        () => validate([{ action: "open", text }], platform),
+        /Unsupported app/,
+        platform + ": " + text,
+      );
+  for (const text of ["YouTube", "youtube.com", "chrome.exe"])
+    assert.doesNotThrow(() => validate([{ action: "open", text }], "win32"));
 });

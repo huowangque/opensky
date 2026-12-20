@@ -19,6 +19,19 @@ const keys = {
   escape: [53, 27],
   backspace: [51, 8],
   delete: [117, 46],
+  insert: [114, 45],
+  f1: [122, 112],
+  f2: [120, 113],
+  f3: [99, 114],
+  f4: [118, 115],
+  f5: [96, 116],
+  f6: [97, 117],
+  f7: [98, 118],
+  f8: [100, 119],
+  f9: [101, 120],
+  f10: [109, 121],
+  f11: [103, 122],
+  f12: [111, 123],
   left: [123, 37],
   right: [124, 39],
   down: [125, 40],
@@ -145,7 +158,7 @@ function windows() {
   );
   // Page Up through the arrows and Delete share scan codes with the keypad.
   // Without the extended flag, Num Lock makes Windows release Shift around them.
-  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 46]);
+  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 45, 46]);
   function key(code, down, unicode = false) {
     const b = Buffer.alloc(40);
     b.writeUInt32LE(1);

@@ -2,13 +2,16 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { local, validate, tool } = require("../app/commands");
-const { openWindowsApp } = require("../app/windows-apps");
+const { openWindowsApp, resolveInstalledApp } = require("../app/windows-apps");
+
+const advertisedApps = () =>
+  tool.parameters.properties.steps.items.properties.text.description
+    .split(": ")[1]
+    .split(". ")[0]
+    .split(", ");
 
 test("only Windows advertises and accepts these installed apps", () => {
-  const names =
-    tool.parameters.properties.steps.items.properties.text.description
-      .split(": ")[1]
-      .split(", ");
+  const names = advertisedApps();
   for (const [label, name] of [
     ["Microsoft Edge", "edge"],
     ["WhatsApp", "whatsapp"],
@@ -26,9 +29,9 @@ test("only Windows advertises and accepts these installed apps", () => {
       assert.equal(local("open " + name, "en", platform), undefined);
     assert.equal(names.includes(name), process.platform === "win32");
     const proposed = [{ action: "open", text: label }];
-    if (process.platform === "win32")
-      assert.deepEqual(validate(proposed), [step]);
-    else assert.throws(() => validate(proposed), /Unsupported app/);
+    assert.deepEqual(validate(proposed, "win32"), [step]);
+    assert.throws(() => validate(proposed, "darwin"), /Unsupported app/);
+    assert.throws(() => validate(proposed, "linux"), /Unsupported app/);
   }
 });
 
@@ -36,8 +39,6 @@ test("paths, extra arguments and Store IDs cannot become launch commands", async
   for (const text of [
     "word /m",
     "edge https://example.org",
-    "word and type hello",
-    "excel.exe",
     "C:\\Apps\\Code.exe",
     "shell:AppsFolder\\other!App",
     "whatsapp:",
@@ -45,12 +46,23 @@ test("paths, extra arguments and Store IDs cannot become launch commands", async
   ]) {
     assert.equal(local("open " + text, "en", "win32"), undefined);
     assert.throws(
-      () => validate([{ action: "click" }, { action: "open", text }]),
-      /Unsupported app/,
+      () => validate([{ action: "click" }, { action: "open", text }], "win32"),
+      /Unsupported app|Invalid app name/,
     );
     await assert.rejects(
       openWindowsApp(text, { run: assert.fail }),
       /Unsupported app/,
+    );
+  }
+  for (const text of ["word and type hello", "excel.exe"]) {
+    assert.equal(local("open " + text, "en", "win32"), undefined);
+    await assert.rejects(
+      openWindowsApp(text, { run: assert.fail }),
+      /Unsupported app/,
+    );
+    await assert.rejects(
+      resolveInstalledApp(text, { list: async () => [] }),
+      /No installed Start-menu app/,
     );
   }
 });
@@ -75,10 +87,7 @@ function launch(file, args = []) {
 }
 
 test("Chrome remains a single known app on every desktop", () => {
-  const names =
-    tool.parameters.properties.steps.items.properties.text.description
-      .split(": ")[1]
-      .split(", ");
+  const names = advertisedApps();
   assert.equal(names.filter((name) => name === "chrome").length, 1);
   for (const platform of ["win32", "darwin", "linux"])
     assert.deepEqual(local("Open Google Chrome", "en", platform), {

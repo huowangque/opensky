@@ -1,0 +1,76 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const TaskRun = require("../app/task-run");
+
+test("task notes redact typed text and bound the reminder sent to the model", () => {
+  let now = 1000;
+  const run = new TaskRun("  Finish the  long form  ", { now: () => now });
+  for (let i = 1; i <= 24; i++) {
+    run.begin();
+    run.ran(
+      [{ action: "type", text: "private-value-" + i }],
+      i === 24 ? "The field accepted the value" : "",
+    );
+    now += 100;
+  }
+  const note = run.snapshot();
+  assert.match(note, /Goal: Finish the long form/);
+  assert.match(note, /Round 24\/48; actions sent: 24/);
+  assert.match(note, /type\(\d+ chars\)/);
+  assert.match(note, /earlier notes omitted/);
+  assert.match(note, /The field accepted the value/);
+  assert(!note.includes("private-value-"));
+  assert(!JSON.stringify(run.lastPlan).includes("private-value-"));
+  assert(note.length < 3500);
+});
+
+test("task notes distinguish safe scrolling from repeated input", () => {
+  const run = new TaskRun("Move through the list");
+  run.begin();
+  run.ran([{ action: "click", x: 100, y: 200, text: undefined }]);
+  assert.equal(run.isRepeat([{ action: "click", x: 112, y: 207 }]), true);
+  assert.equal(run.isRepeat([{ action: "click", x: 150, y: 200 }]), false);
+  assert.equal(run.mayRepeat([{ action: "scroll", dy: 600 }]), true);
+  assert.equal(run.mayRepeat([{ action: "click", x: 100, y: 200 }]), false);
+  assert.equal(
+    run.mayRepeat([{ action: "scroll", dy: 600 }, { action: "click" }]),
+    false,
+  );
+});
+
+test("task limits stop after the round or time budget and keep a resumable checkpoint", () => {
+  let now = 0;
+  const byRounds = new TaskRun("Long job", { now: () => now, maxRounds: 2 });
+  byRounds.begin();
+  byRounds.ran([{ action: "scroll", dy: 300 }]);
+  now += 1000;
+  byRounds.begin();
+  byRounds.ran([{ action: "scroll", dy: 300 }]);
+  assert.equal(byRounds.expired(), true);
+  assert.match(byRounds.checkpoint(), /Paused after 2 rounds and 2 actions/);
+
+  now = 0;
+  const byTime = new TaskRun("Long job", {
+    now: () => now,
+    maxRounds: 98,
+    maxMilliseconds: 5000,
+  });
+  byTime.begin();
+  now = 4999;
+  assert.equal(byTime.expired(), false);
+  now = 5000;
+  assert.equal(byTime.expired(), true);
+  assert.match(byTime.checkpoint("time budget reached"), /time budget reached/);
+});
+
+test("a rejected or stalled round is recorded without counting an action", () => {
+  const run = new TaskRun("Open the right page");
+  run.begin();
+  run.rejected("Unsupported shortcut");
+  run.stalled("The same click already ran. Nothing was sent.");
+  assert.equal(run.actions, 0);
+  assert.equal(run.rejections, 1);
+  assert.equal(run.stalls, 1);
+  assert.match(run.snapshot(), /rejected before input: Unsupported shortcut/);
+  assert.match(run.snapshot(), /not sent: The same click already ran/);
+});

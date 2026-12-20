@@ -94,3 +94,45 @@ test("Windows marks navigation keys as extended so Shift survives Num Lock", () 
   for (const { vk, flags } of events())
     assert.ok(vk === 0 && (flags === 4 || flags === 6));
 });
+
+test("Windows sends function keys, Insert and a lone Windows key", () => {
+  events();
+  const functionKeys = {
+    f1: 112,
+    f2: 113,
+    f3: 114,
+    f4: 115,
+    f5: 116,
+    f6: 117,
+    f7: 118,
+    f8: 119,
+    f9: 120,
+    f10: 121,
+    f11: 122,
+    f12: 123,
+  };
+  for (const [name, vk] of Object.entries(functionKeys)) {
+    driver.press(name);
+    assert.deepEqual(events(), [
+      { vk, flags: 0 },
+      { vk, flags: 2 },
+    ]);
+  }
+  driver.press("ctrl+f4");
+  assert.deepEqual(events(), [
+    { vk: 17, flags: 0 },
+    { vk: 115, flags: 0 },
+    { vk: 115, flags: 2 },
+    { vk: 17, flags: 2 },
+  ]);
+  driver.press("insert");
+  assert.deepEqual(events(), [
+    { vk: 45, flags: 1 },
+    { vk: 45, flags: 3 },
+  ]);
+  driver.press("meta");
+  assert.deepEqual(events(), [
+    { vk: 91, flags: 0 },
+    { vk: 91, flags: 2 },
+  ]);
+});

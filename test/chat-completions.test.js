@@ -53,7 +53,7 @@ test("truncated JSON text never reaches the final answer or history", async () =
   assert.deepEqual(errors, ["The model sent an invalid response."]);
 });
 
-function toolResponse(args, finish_reason) {
+function toolResponse(args, finish_reason, id = "call-1") {
   return Response.json({
     choices: [
       {
@@ -62,7 +62,7 @@ function toolResponse(args, finish_reason) {
           role: "assistant",
           tool_calls: [
             {
-              id: "call-1",
+              id,
               type: "function",
               function: { name: "desktop", arguments: args },
             },
@@ -81,6 +81,165 @@ test("malformed tool call arguments report clean errors instead of raw TypeError
   await makeClient(async () => toolResponse("null"), errors).ask("Scroll down");
   assert.equal(errors[0], "Invalid tool arguments from Custom gateway.");
   assert.match(errors[1], /Expected 1–8 actions/);
+});
+
+test("a rejected tool batch returns a local reason and reuses its frame for correction", async () => {
+  const requests = [],
+    actions = [],
+    answers = [],
+    errors = [];
+  let frames = 0;
+  const client = makeClient(async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "press", text: "shift" }] }),
+        "tool_calls",
+        "bad-1",
+      );
+    if (requests.length === 2)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "scroll", dy: 240 }] }),
+        "tool_calls",
+        "good-1",
+      );
+    return Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "Reached it." } }],
+    });
+  }, errors);
+  client.frame = async () => "data:image/jpeg;base64,FRAME" + ++frames;
+  client.act = async (steps) => {
+    actions.push(steps);
+    return "The page moved";
+  };
+  client.done = (answer) => answers.push(answer);
+  await client.ask("Scroll to the right section");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, ["Reached it."]);
+  assert.deepEqual(actions, [[{ action: "scroll", dy: 240 }]]);
+  assert.equal(frames, 2);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[1].messages.at(-2).role, "tool");
+  assert.match(
+    requests[1].messages.at(-2).content,
+    /Rejected before running any step: Unsupported shortcut\. No input was sent\./,
+  );
+  assert.equal(requests[2].messages.at(-2).content, "The page moved");
+  assert(!requests[2].messages[0].content.includes("Local task ledger"));
+});
+
+test("an already executed click is never repeated and the model gets a fresh context", async () => {
+  const requests = [],
+    actions = [],
+    errors = [];
+  let frames = 0;
+  const client = makeClient(async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "click", x: 100, y: 200 }] }),
+        "tool_calls",
+        "click-1",
+      );
+    if (requests.length === 2)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "click", x: 110, y: 205 }] }),
+        "tool_calls",
+        "click-2",
+      );
+    if (requests.length === 3)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "scroll", dy: 300 }] }),
+        "tool_calls",
+        "scroll-1",
+      );
+    return Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "Finished." } }],
+    });
+  }, errors);
+  client.frame = async () => "data:image/jpeg;base64,FRAME" + ++frames;
+  client.act = async (steps) => actions.push(steps);
+  client.done = assert.ok;
+  await client.ask("Move through the steps");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(actions, [
+    [{ action: "click", x: 100, y: 200 }],
+    [{ action: "scroll", dy: 300 }],
+  ]);
+  assert.equal(frames, 3);
+  assert.match(
+    requests[2].messages.at(-2).content,
+    /already ran\. Nothing was sent\./,
+  );
+  assert.match(JSON.stringify(requests[3].messages), /never repeats a click/);
+});
+
+test("long tool tasks compact old exchanges and keep only a bounded progress note", async () => {
+  const requests = [],
+    errors = [];
+  let actions = 0,
+    frames = 0;
+  const client = makeClient(async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    if (requests.length <= 24)
+      return toolResponse(
+        JSON.stringify({
+          steps: [{ action: "type", text: "private-value-" + requests.length }],
+        }),
+        "tool_calls",
+        "type-" + requests.length,
+      );
+    return Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "All done." } }],
+    });
+  }, errors);
+  client.frame = async () => "data:image/jpeg;base64,FRAME" + ++frames;
+  client.act = async () => {
+    actions++;
+    return "Feedback " + actions;
+  };
+  client.done = () => {};
+  await client.ask("Complete the long form");
+  assert.deepEqual(errors, []);
+  assert.equal(actions, 24);
+  assert.equal(frames, 25);
+  assert(requests.every((body) => body.messages.length <= 18));
+  const last = JSON.stringify(requests.at(-1).messages);
+  assert(!last.includes("private-value-1"));
+  assert(!last.includes("FRAME1"));
+  assert.match(requests.at(-1).messages[0].content, /Local task ledger/);
+  assert.match(
+    requests.at(-1).messages[0].content,
+    /Round 22\/48; actions sent: 22/,
+  );
+  assert.match(JSON.stringify(requests.at(-1).messages), /Feedback 24/);
+});
+
+test("a long task pauses with a resumable checkpoint instead of failing at twenty rounds", async () => {
+  const errors = [],
+    answers = [];
+  let requests = 0,
+    actions = 0;
+  const client = makeClient(async () => {
+    requests++;
+    return toolResponse(
+      JSON.stringify({ steps: [{ action: "scroll", dy: 300 }] }),
+      "tool_calls",
+      "scroll-" + requests,
+    );
+  }, errors);
+  client.act = async () => actions++;
+  client.done = (answer) => answers.push(answer);
+  await client.ask("Keep going through every item");
+  assert.deepEqual(errors, []);
+  assert.equal(requests, 48);
+  assert.equal(actions, 48);
+  assert.equal(answers.length, 1);
+  assert.match(answers[0], /Paused after 48 rounds and 48 actions/);
+  assert.match(answers[0], /Reply "continue" to resume/);
+  assert.match(client.history.at(-1).content, /Paused after 48 rounds/);
 });
 
 test("a truncated JSON tool reply cannot dispatch actions or capture a follow-up frame", async () => {

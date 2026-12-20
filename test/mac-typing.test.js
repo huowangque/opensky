@@ -66,6 +66,38 @@ test("a failed modifier press releases held keys with their remaining flags", (t
   ]);
 });
 
+test("function keys and Insert use the Apple virtual key codes", () => {
+  posted.splice(0);
+  const keys = {
+    f1: 122,
+    f2: 120,
+    f3: 99,
+    f4: 118,
+    f5: 96,
+    f6: 97,
+    f7: 98,
+    f8: 100,
+    f9: 101,
+    f10: 109,
+    f11: 103,
+    f12: 111,
+    insert: 114,
+  };
+  for (const [name, code] of Object.entries(keys)) {
+    driver.press(name);
+    assert.deepEqual(
+      posted.splice(0).map((event) => [event.code, event.down]),
+      [
+        [code, true],
+        [code, false],
+      ],
+      name,
+    );
+  }
+  hardwareKey = -Infinity;
+  clock = 0;
+});
+
 test("an app that reads one character of each key event gets a whole sum", () => {
   // Calculator does this.
   const calculator = (events) => events.map((text) => [...text][0]).join("");

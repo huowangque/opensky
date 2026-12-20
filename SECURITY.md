@@ -43,6 +43,10 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your selected screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
 
+### Long running tool tasks
+
+On OpenAI-compatible API connections, a task may use up to 48 tool rounds or four minutes. When an older exchange is compacted, the same provider also receives a local task ledger in the system message. It contains the user’s goal, round count, action types, click coordinates, opened app names, keyboard chords, scroll amounts and bounded local action feedback. Typed text and label text are represented only by a character count. The ledger lives in process memory, is not written to disk and is not sent anywhere except the provider already handling that request. A pause checkpoint is stored in the existing in-memory conversation history, so no new file or saved value is created.
+
 ### Custom gateways
 
 Only connect to a server you trust to see your screen and suggest desktop actions. Use HTTPS for remote servers. HTTP works on `localhost`, `127.0.0.1` and `[::1]`. Since 0.9.0, HTTP also works for private network addresses (10.x, 172.16–31.x, 192.168.x, `.local` and IPv6 local addresses). Opensky warns you first, because others on a shared network could read your screenshots and key.
@@ -120,6 +124,8 @@ On Mac and Windows, moving your mouse doesn’t pause Opensky. While you type, a
 For a foreground click, Opensky checks that the target looks the same, then sends the click to that exact place. If the app named the button or link, Opensky also asks whether it’s still the same one, and stops if it isn’t or if the app doesn’t answer. On Windows the helper can take too long to start. Only then, and only for a control without a known state, Opensky can rely on the picture if the button’s window still has the keyboard. If Opensky can’t tell which window has the keyboard, it stops. [How it shares the mouse](docs/commands.md#your-mouse-and-opensky)
 
 When a control reported a state, Opensky checks it again before a click and checks the expected result after a single left click. If the control disappears, moves, stops answering or reports an unexpected result, the remaining steps are skipped. Opensky never retries the click. After launching a known Mac app or a Windows program with a fixed executable, Opensky also checks the app in front before continuing. That check uses the app’s file name, which can’t distinguish documents in the same app.
+
+On Windows, when an AI proposes `open` for an app outside the fixed routes, Opensky reads Start-menu names and identifiers locally with `Get-StartApps`. That list stays in process memory and is not sent to the model. Only the exact identifier returned by Windows is passed to Explorer, with the shell disabled and no app arguments; the model’s name never reaches a shell. Websites, documents and uninstallers are excluded, and an unknown or ambiguous name sends no input.
 
 For a request such as “point to the pause button”, Opensky can check for an exact English text match in a frame it has already shared. The text reader runs locally with bundled files. A match can reposition a visual label. It cannot trigger a click. Treat the marker as a suggestion, especially on a changing screen.
 

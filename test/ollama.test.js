@@ -50,7 +50,10 @@ test("local vision rejects a blank answer when no steps ran", async () => {
       [{ answer: "", steps: [] }],
       [{ answer: "   ", steps: [] }],
       [
-        { answer: "", steps: [{ action: "open", text: "YouTube" }] },
+        {
+          answer: "",
+          steps: [{ action: "open", text: "https://youtube.com" }],
+        },
         { answer: "", steps: [] },
       ],
     ]) {

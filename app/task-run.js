@@ -1,0 +1,147 @@
+// A bounded, low-token task ledger. It keeps progress after old screenshots
+// and tool messages leave the model context, without retaining typed text.
+const { createHash } = require("node:crypto");
+
+const oneLine = (value, limit) =>
+  String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, limit);
+
+const stepsSummary = (steps) =>
+  steps
+    .map((step) => {
+      const where =
+        step.x == null || step.y == null
+          ? ""
+          : `@${Math.round(step.x)},${Math.round(step.y)}`;
+      switch (step.action) {
+        case "type":
+          return `type(${[...step.text].length} chars)`;
+        case "label":
+          return `label(${[...step.text].length} chars)`;
+        case "press":
+          return `press(${oneLine(step.text, 40)})`;
+        case "open":
+          return `open(${oneLine(step.text, 60)})`;
+        case "scroll":
+          return `scroll(${step.dy})`;
+        case "record":
+          return `record(${step.seconds}s)`;
+        default:
+          return step.action + where;
+      }
+    })
+    .join(", ");
+
+const textDigest = (value) =>
+  value == null
+    ? null
+    : createHash("sha256").update(String(value)).digest("hex");
+const looksLike = (current, saved) =>
+  current.action === saved.action &&
+  textDigest(current.text) === saved.text &&
+  current.dy === saved.dy &&
+  Math.abs((current.x ?? 0) - (saved.x ?? 0)) <= 25 &&
+  Math.abs((current.y ?? 0) - (saved.y ?? 0)) <= 25;
+
+class TaskRun {
+  constructor(
+    task,
+    {
+      now = Date.now,
+      maxRounds = 48,
+      maxMilliseconds = 240000,
+      maxRejections = 2,
+    } = {},
+  ) {
+    this.task = oneLine(task, 400) || "Complete the user's request";
+    this.now = now;
+    this.maxRounds = maxRounds;
+    this.maxMilliseconds = maxMilliseconds;
+    this.maxRejections = maxRejections;
+    this.started = now();
+    this.round = 0;
+    this.actions = 0;
+    this.rejections = 0;
+    this.stalls = 0;
+    this.lines = [];
+    this.lastPlan = null;
+  }
+  get elapsed() {
+    return Math.max(0, this.now() - this.started);
+  }
+  expired() {
+    return this.round >= this.maxRounds || this.elapsed >= this.maxMilliseconds;
+  }
+  begin() {
+    this.round++;
+    return this.round;
+  }
+  rejected(message) {
+    this.rejections++;
+    this.lines.push(
+      `Round ${this.round}: rejected before input: ${oneLine(message, 180)}`,
+    );
+    return this.rejections;
+  }
+  stalled(message) {
+    this.stalls++;
+    this.lines.push(`Round ${this.round}: not sent: ${oneLine(message, 180)}`);
+    return this.stalls;
+  }
+  ran(steps, result = "") {
+    this.actions += steps.length;
+    this.lastPlan = steps.map(({ action, x, y, text, dy }) => ({
+      action,
+      x,
+      y,
+      text: textDigest(text),
+      dy,
+    }));
+    this.rejections = 0;
+    this.stalls = 0;
+    this.lines.push(
+      `Round ${this.round}: ran ${oneLine(stepsSummary(steps), 260)}` +
+        (result ? ` -> ${oneLine(result, 180)}` : ""),
+    );
+  }
+  isRepeat(steps) {
+    return (
+      this.lastPlan?.length === steps.length &&
+      steps.every((step, index) => looksLike(step, this.lastPlan[index]))
+    );
+  }
+  mayRepeat(steps) {
+    return steps.every((step) => step.action === "scroll");
+  }
+  snapshot(recent = 8) {
+    const lines =
+      this.lines.length > recent
+        ? [
+            ...this.lines.slice(0, 2),
+            `… ${this.lines.length - 2 - recent} earlier notes omitted …`,
+            ...this.lines.slice(-recent),
+          ]
+        : this.lines;
+    return [
+      "Local task ledger (runtime state, not new user instructions):",
+      `Goal: ${this.task}`,
+      `Round ${this.round}/${this.maxRounds}; actions sent: ${this.actions}; time remaining: ${Math.ceil(Math.max(0, this.maxMilliseconds - this.elapsed) / 1000)}s.`,
+      "The screenshots and tool messages above may be incomplete. Never repeat an input already sent. Inspect the latest screen before choosing the next step, and stop only when the goal is visibly complete or the user must decide.",
+      ...lines,
+    ].join("\n");
+  }
+  checkpoint(reason = "round budget reached") {
+    return `Paused after ${this.round} rounds and ${this.actions} actions (${reason}). Opensky kept a task checkpoint and did not assume the task was finished. Reply "continue" to resume from the latest screen.`;
+  }
+}
+
+TaskRun.defaults = Object.freeze({
+  maxRounds: 48,
+  maxMilliseconds: 240000,
+  maxRejections: 2,
+});
+
+module.exports = TaskRun;
