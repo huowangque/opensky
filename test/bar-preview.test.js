@@ -552,7 +552,8 @@ test("the bar takes a new request after someone took over", async () => {
     const bar = loadBar();
     await bar.ui("end", { kind: "paused", text: "Paused. You took over." });
     assert.equal(bar.get("carry").hidden, false);
-    assert.equal(bar.get("prompt").hidden, true);
+    assert.equal(bar.get("prompt").hidden, false);
+    assert.equal(bar.get("prompt").placeholder, "Paused. You took over.");
     return bar;
   };
   // Opening it again.
@@ -560,11 +561,21 @@ test("the bar takes a new request after someone took over", async () => {
   await opened.ui("opened");
   assert.equal(opened.get("carry").hidden, true);
   assert.equal(opened.get("prompt").hidden, false);
+  // Typing directly into the visible field, including IME input.
+  const direct = await pause();
+  direct.get("prompt").value = "打开微信";
+  direct.get("prompt").oninput();
+  assert.equal(direct.get("carry").hidden, true);
+  assert.equal(direct.get("go").hidden, false);
+  assert.equal(direct.get("go").title, "Send");
+  await direct.submit();
+  assert.deepEqual(direct.sent, [["command", "打开微信"]]);
   // Typing. The first letter counts, and nothing has to be stopped.
   const typed = await pause();
   typed.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(typed.get("prompt").hidden, false);
   assert.equal(typed.get("prompt").value, "h");
+  assert.equal(typed.get("carry").hidden, true);
   assert.deepEqual(typed.sent, []);
   // With the microphone still on, typing turns it off, as it does while
   // Opensky listens.
@@ -572,6 +583,7 @@ test("the bar takes a new request after someone took over", async () => {
   await heard.submit();
   await heard.ui("end", { kind: "paused", text: "Paused. You took over." });
   assert.equal(heard.get("carry").hidden, false);
+  assert.equal(heard.get("prompt").hidden, false);
   heard.sent.length = 0;
   heard.key({ key: "h", target: {}, preventDefault() {} });
   assert.equal(heard.get("prompt").value, "h");

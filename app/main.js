@@ -620,6 +620,7 @@ function settings() {
     controlNames: !driver.hypr && !driver.gnome,
     pointerMode: pointerMode(config.pointerMode),
     speed: config.speed || "",
+    deepseekThinking: !!config.deepseekThinking,
     shortcut,
     shortcutKeys: labels(shortcut),
     shortcutFixed: !!driver.gnome,
@@ -1007,8 +1008,8 @@ function choose(id) {
   if (id === "listen") ui("listen");
   if (id === "settings") ui("open", "main");
 }
-// Opening the bar starts listening. Coming back to one that was only out of
-// the way, or opening it for something else, doesn't.
+// Opening the bar only auto-listens when enabled in Voice settings. Coming
+// back to one that was only out of the way, or opening it for something else, doesn't.
 async function show({ listen = true } = {}) {
   if (!bar || bar.isDestroyed()) return;
   const opened =
@@ -1375,7 +1376,7 @@ async function showPointer({ x, y }) {
   overlay.showInactive();
   const slow = !!config.slow;
   overlay.webContents.send("mark", { action: "pointer", x, y, slow });
-  await delay(slow ? 720 : 220);
+  await delay(slow ? 720 : 120);
 }
 function tapPointer() {
   if (pointing) overlay.webContents.send("mark", { action: "tap" });
@@ -1931,7 +1932,7 @@ async function execute(steps, localOnly, resolveStep) {
       }
     }
     if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    if (!localOnly) await delay(config.slow ? 250 : 35);
     await verify();
     if (guard.unverified) break;
   }
@@ -1990,6 +1991,7 @@ function connect() {
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
+    thinking: !!config.deepseekThinking,
     selected: (model) => {
       chosen = model;
       refreshSettings();

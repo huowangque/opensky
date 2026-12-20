@@ -72,25 +72,31 @@ test("ChatGPT local voice is opt-in and survives switching providers", () => {
     false,
   );
 });
-test("Opensky listens when it opens, unless sound would leave the computer", () => {
+test("Opensky does not listen on open unless auto-listen is explicitly enabled", () => {
   const here = { voiceHere: true, direct: false };
-  assert.equal(listensOnOpen({}, here), true);
+  assert.equal(listensOnOpen({}, here), false);
   // A live conversation also sends the screen, so that stays a choice.
   assert.equal(listensOnOpen({}, { ...here, direct: true }), false);
   assert.equal(
     listensOnOpen({ autoListen: true }, { ...here, direct: true }),
     true,
   );
-  // Without a speech program here, opening the bar would only show a problem.
+  // Without local speech or direct voice, auto-listen stays off.
   assert.equal(listensOnOpen({}, { ...here, voiceHere: false }), false);
+  assert.equal(
+    listensOnOpen({ autoListen: true }, { ...here, voiceHere: false }),
+    false,
+  );
   assert.equal(listensOnOpen({ autoListen: false }, here), false);
   assert.equal(listensOnOpen({ voice: false }, here), false);
   assert.equal(listensOnOpen({ voice: false, autoListen: true }, here), false);
-  // Saving an AI must not turn “never chosen” into a no.
+  // Saving an AI leaves auto-listen off until explicitly turned on.
   const prefs = { provider: "chatgpt", model: "mock", preferences: "" };
   const first = saveConfig({}, prefs, storage, {});
-  assert.equal(listensOnOpen(first, here), true);
-  const off = saveConfig(first, { ...prefs, autoListen: false }, storage, {});
+  assert.equal(listensOnOpen(first, here), false);
+  const on = saveConfig(first, { ...prefs, autoListen: true }, storage, {});
+  assert.equal(listensOnOpen(on, here), true);
+  const off = saveConfig(on, { ...prefs, autoListen: false }, storage, {});
   assert.equal(listensOnOpen(off, here), false);
 });
 test("provider secrets, overrides and model selections stay independent", () => {

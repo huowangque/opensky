@@ -300,6 +300,13 @@ if ($request.follow) {
           if ($view.Active()) { $reply.view = $view }
         }
       } catch {}
+    } elseif ($request.snapshot) {
+      # Read only. Reuse the warm helper instead of recompiling C# per frame.
+      try {
+        $view = [ActiveWindow]::new($request.self)
+        $view.Walk([bool]$request.named)
+        if ($view.Active()) { $reply.view = $view }
+      } catch {}
     } elseif ($request.self) {
       try { $reply.focus = [ActiveWindow]::Focus($request.self) } catch {}
     }
@@ -454,6 +461,13 @@ function createAdapter(
       request.at = { x, y };
     }
     let expected;
+    if (reading && !request.at) {
+      const read = reader?.snapshot?.(request, signal);
+      if (read)
+        return read.then((reply) =>
+          signal?.aborted ? null : snapshotData(reply, request.named),
+        );
+    }
     if (!reading) {
       expected = item(control);
       if (!token(window) || !expected || (press && expected.role !== "button"))
@@ -582,7 +596,7 @@ function createKeys(
     if (!old) return;
     if (helper === old) helper = undefined;
     clearTimeout(old.idle);
-    for (const resolve of old.waiting.values()) resolve(null);
+    for (const entry of old.waiting.values()) entry.resolve(null);
     old.waiting.clear();
     if (old.child.exitCode === null) old.child.kill();
   }
@@ -607,13 +621,16 @@ function createKeys(
       current.buffer += chunk;
       const lines = current.buffer.split("\n");
       current.buffer = lines.pop();
-      if (current.buffer.length > 4096) return gone();
+      let maxLine = 4096;
+      for (const entry of current.waiting.values())
+        if (entry.limit > maxLine) maxLine = entry.limit;
+      if (current.buffer.length > maxLine) return gone();
       for (const line of lines)
         try {
           const reply = JSON.parse(line);
           current.ready = true;
           failures = 0;
-          current.waiting.get(reply.id)?.(reply);
+          current.waiting.get(reply.id)?.resolve(reply);
         } catch {
           return gone();
         }
@@ -621,7 +638,7 @@ function createKeys(
     child.unref?.();
     return current;
   }
-  function ask(request, signal) {
+  function ask(request, signal, { limit = 4096, timeout } = {}) {
     if (!start || signal?.aborted) return Promise.resolve(null);
     return new Promise((resolve) => {
       let current;
@@ -636,16 +653,17 @@ function createKeys(
       // take several seconds on a slow computer.
       const stuck = setTimeout(
         () => current.gone(),
-        current.ready ? 5000 : 30_000,
+        current.ready ? (timeout ?? 5000) : 30_000,
       );
       stuck.unref();
-      const abort = () => resolve(null);
-      current.waiting.set(id, (value) => {
+      const finish = (value) => {
         clearTimeout(stuck);
         current.waiting.delete(id);
         signal?.removeEventListener("abort", abort);
         resolve(value);
-      });
+      };
+      const abort = () => finish(null);
+      current.waiting.set(id, { resolve: finish, limit });
       signal?.addEventListener("abort", abort, { once: true });
       clearTimeout(current.idle);
       current.idle = setTimeout(() => close(current), idle);
@@ -670,7 +688,16 @@ function createKeys(
     // Only use an already running helper. A failed probe is final.
     probe(request, signal) {
       if (helper?.ready)
-        return ask(request, signal).then((reply) => reply?.view);
+        return ask(request, signal, { timeout: 2000 }).then(
+          (reply) => reply?.view,
+        );
+    },
+    snapshot(request, signal) {
+      if (helper?.ready)
+        return ask({ ...request, snapshot: true }, signal, {
+          limit: (request.named ? 512 : 96) * 1024,
+          timeout: 2000,
+        }).then((reply) => reply?.view);
     },
     warm,
     dispose: () => close(),

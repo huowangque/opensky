@@ -243,7 +243,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 | API key · Google | Starts with Gemini 4 Live, which streams your voice and screen while you talk. Turn off **Live conversation** to send text and a screenshot on demand with `gemini-4-neon`. | [Google Gemini API key](https://aistudio.google.com/apikey) |
 | API key · OpenRouter | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. **Live conversation** uses `google/gemini-3.8-live`. | [OpenRouter key](https://openrouter.ai/settings/keys) |
 | API key · Vercel AI Gateway | Sends text and a screenshot on demand. Starts with `openai/gpt-6.1-terra`. | [AI Gateway key](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys) |
-| API key · DeepSeek | Sends text and a screenshot on demand. Starts with `deepseek-flash`, with thinking off. | [DeepSeek API key](https://platform.deepseek.com/api_keys) |
+| API key · DeepSeek | Sends text and a screenshot on demand. Starts with `deepseek-flash`, with thinking off by default (optional **Deep thinking** toggle in Settings). | [DeepSeek API key](https://platform.deepseek.com/api_keys) |
 | API key · TrustedRouter | Sends text and a screenshot on demand. Starts with `anthropic/claude-haiku-5.5`. | [TrustedRouter key](https://trustedrouter.com/console/api-keys) |
 | Connect your own server | Sends text and screenshots to your address, and nowhere else. | An address, a model that can see pictures and use tools, and a key if your server needs one. [Ollama and MonstarX Studio](docs/local.md) work this way. |
 

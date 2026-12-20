@@ -14,10 +14,10 @@ const askLess = (config) =>
   config.reviewMode === "all" && config.asksLess === undefined
     ? { ...config, reviewMode: "matters", asksLess: false }
     : config;
-// Opening the bar starts listening, unless someone turned that off. A live
-// conversation sends sound and the screen away, so there it waits for a yes.
+// Opening the bar starts listening only when explicitly turned on in Voice
+// settings, so launching Opensky does not activate the microphone automatically.
 const listensOnOpen = (config, { voiceHere, direct }) =>
-  config.voice !== false && (config.autoListen ?? (voiceHere && !direct));
+  config.voice !== false && config.autoListen === true && (voiceHere || direct);
 const names = {
   openai: "OpenAI",
   google: "Google",

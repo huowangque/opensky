@@ -39,10 +39,14 @@ function wantedWidth() {
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
     return over || input.value ? 320 : 240;
+  if (mode === "paused" && input.value) return 320;
   if (mode === "listening" && !said) return 190;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
-  const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
+  const extra = {
+    listening: 180,
+    paused: 128 + ($("carry").hidden ? 0 : $("carry").offsetWidth),
+  };
   return Math.min(
     400,
     Math.max(
@@ -80,20 +84,23 @@ function announce(text) {
 function refresh() {
   const typed = !!input.value.trim();
   const idle = mode === "idle";
+  const paused = mode === "paused";
   const running = voice || busy || ["listening", "working"].includes(mode);
   const recording = mode === "recording";
   panel.classList.toggle(
     "wide",
-    idle && (over || typed || !$("settings").hidden),
+    (idle || paused) && (over || typed || !$("settings").hidden),
   );
   panel.classList.toggle("listening", mode === "listening");
   panel.classList.toggle("heard", mode === "listening" && !!said);
-  input.hidden = !idle;
+  input.hidden = !(idle || paused);
   input.placeholder =
-    !$("sheet").hidden && $("sheet").dataset.kind === "reply"
-      ? tr("Ask a follow-up…")
-      : hint || tr("Ask Opensky…");
-  $("words").hidden = idle || (mode === "listening" && !said);
+    paused && said
+      ? said
+      : !$("sheet").hidden && $("sheet").dataset.kind === "reply"
+        ? tr("Ask a follow-up…")
+        : hint || tr("Ask Opensky…");
+  $("words").hidden = idle || paused || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
   $("wave").hidden = mode !== "listening";
@@ -102,16 +109,14 @@ function refresh() {
   $("gear").replaceChildren(draw(open ? "close" : "gear"));
   $("gear").title = tr(open ? "Close" : "Settings");
   $("gear").setAttribute("aria-label", $("gear").title);
-  $("carry").hidden = mode !== "paused";
+  $("carry").hidden = !paused || typed;
   $("mark").hidden = !["working", "done"].includes(mode);
   $("mark").className = "st " + (mode === "done" ? "ok" : "go");
   $("stop").hidden = !(running || recording);
   // Typing works without a microphone. The button then sends what's written.
   const voiceOff = prefs?.wayland || prefs?.voice === false;
   $("go").hidden =
-    running || recording || ["paused", "done"].includes(mode)
-      ? true
-      : voiceOff && !typed;
+    running || recording || mode === "done" ? true : voiceOff && !typed;
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
@@ -307,6 +312,13 @@ panel.onmouseleave = () => {
   refresh();
 };
 input.oninput = () => {
+  if (mode === "paused" && input.value) {
+    show("idle");
+    if (voice) {
+      reset();
+      sky.send("stop");
+    }
+  }
   refresh();
   if (!prefs?.wayland && input.value.length === 1) sky.send("warm");
 };

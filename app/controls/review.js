@@ -14,10 +14,25 @@ const { everywhere, onTop } = require("../visibility");
 // `area` is the place that gets the keys, in thousandths of the screen like a
 // step. Its edge is included, where a ring or a warning would be drawn.
 const edge = 4;
-function region(frame, step, marker, area) {
+// Keep only the two latest decoded frames to avoid repeated JPEG decoding.
+const frameCache = new Map();
+function decoded(frame) {
+  if (frameCache.has(frame)) {
+    const entry = frameCache.get(frame);
+    frameCache.delete(frame);
+    frameCache.set(frame, entry);
+    return entry;
+  }
   const image = nativeImage.createFromDataURL(frame);
   const { width, height } = image.getSize();
   if (!width || !height) throw Error("Cannot check the current screen.");
+  const entry = { image, width, height };
+  frameCache.set(frame, entry);
+  if (frameCache.size > 2) frameCache.delete(frameCache.keys().next().value);
+  return entry;
+}
+function region(frame, step, marker, area) {
+  const { image, width, height } = decoded(frame);
   if (area) {
     const left = Math.max(0, Math.floor((area.x * width) / 1000) - edge),
       top = Math.max(0, Math.floor((area.y * height) / 1000) - edge);
@@ -49,7 +64,13 @@ function region(frame, step, marker, area) {
 }
 function patchMatches(old, current, step, area) {
   if (!old || !current) return false;
-  if (old === current) return !nativeImage.createFromDataURL(old).isEmpty();
+  if (old === current) {
+    try {
+      return !!decoded(old);
+    } catch {
+      return false;
+    }
+  }
   const a = region(old, step, null, area),
     b = region(current, step, null, area);
   const size = a.getSize(),
@@ -92,7 +113,7 @@ function pictureOf(step, frame, item) {
     const picture = region(frame, step, marker).toDataURL();
     // Ring the whole control when its size is known.
     if (item) {
-      const size = nativeImage.createFromDataURL(frame).getSize();
+      const size = decoded(frame);
       marker.w = (item.w * size.width) / 1000 || 0;
       marker.h = (item.h * size.height) / 1000 || 0;
     }

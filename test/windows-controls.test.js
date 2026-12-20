@@ -540,6 +540,54 @@ test("a Windows state check uses the ready helper without starting PowerShell ag
   }
 });
 
+test("a Windows snapshot uses the ready helper without starting PowerShell again", async () => {
+  const { adapter: reader, children } = await ready(keys());
+  const [child] = children;
+  const cold = bridge({ reader });
+  const answer = (view, id = child.asked.at(-1).id) =>
+    child.stdout.write(JSON.stringify({ id, view }) + "\r\n");
+
+  try {
+    const read = cold.adapter.snapshot({ named: true });
+    await turn();
+    assert.equal(cold.command, undefined);
+    assert.deepEqual(child.asked.at(-1), {
+      self: process.pid,
+      named: true,
+      snapshot: true,
+      follow: true,
+      id: 2,
+    });
+    const big = {
+      ...snapshot,
+      controls: Array.from({ length: 40 }, (_, i) => ({
+        ...control,
+        id: i.toString(16).padStart(64, "0"),
+        name: "Button " + i + " " + "label ".repeat(10),
+      })),
+    };
+    assert(JSON.stringify(big).length > 4096);
+    answer(big);
+    assert.equal((await read).controls.length, 40);
+
+    const stop = new AbortController();
+    const cancelled = cold.adapter.snapshot({ signal: stop.signal });
+    await turn();
+    stop.abort();
+    assert.equal(await cancelled, null);
+
+    // Background anchor snapshots still use the isolated helper.
+    const bg = bridge({ reader });
+    const bgRead = bg.adapter.snapshot({ at: { x: 20, y: 40 } });
+    assert.deepEqual(JSON.parse(bg.lines[0]).at, { x: 20, y: 40 });
+    bg.send(snapshot);
+    bg.close(0);
+    assert.equal((await bgRead).window, window);
+  } finally {
+    reader.dispose();
+  }
+});
+
 test("a Windows press and a background check stay off the read-only helper", async () => {
   const { adapter: reader, children } = await ready(keys());
   try {

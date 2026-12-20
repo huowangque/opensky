@@ -264,6 +264,13 @@ const pages = {
             attempt((value) => set("speed", value)),
           ),
         ),
+      prefs.provider === "deepseek" &&
+        toggles(
+          tr("Deep thinking"),
+          tr("Better at complex tasks, slower."),
+          !!prefs.deepseekThinking,
+          attempt((on) => set("deepseekThinking", on)),
+        ),
       pair &&
         toggles(
           tr("Live conversation"),

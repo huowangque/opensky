@@ -365,7 +365,7 @@ class Guard {
     // A browser can name only its window the first time somebody asks. Another
     // window by then says nothing about this picture.
     for (let i = 0; i < 2 && at && !at.field; i++) {
-      await this.delay(80);
+      await this.delay(45);
       const again = await ask();
       // What the person did since the first answer still counts.
       if (again?.window === at.window)
@@ -805,7 +805,7 @@ class Guard {
     let frame = await next();
     let same = unchanged(frame);
     if (same) {
-      await this.delay(120);
+      await this.delay(70);
       frame = await next();
       same = unchanged(frame);
     }
@@ -851,16 +851,16 @@ class Guard {
       const [rounds, limit] = opening
         ? [patience ? 45 : 10, 2000]
         : local
-          ? [6, 1200]
+          ? [4, 700]
           : looking
-            ? [5, 1000]
-            : [4, 800];
+            ? [4, 650]
+            : [3, 550];
       const until = performance.now() + limit;
       at = await this.focused();
       let quiet = 0,
         moved = looking && turned();
       for (let i = 0; i < rounds; i++) {
-        await this.delay(100);
+        await this.delay(65);
         const last = frame,
           from = at;
         [frame, at] = await Promise.all([next(), this.focused()]);

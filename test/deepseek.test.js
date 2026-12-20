@@ -123,6 +123,63 @@ test("DeepSeek's streamed tool call runs once after the stream completes", async
   assert.deepEqual(answers, ["Saved"]);
 });
 
+test("DeepSeek thinking is opt-in and preserves reasoning_content across tool rounds", async () => {
+  const bodies = [];
+  const answers = [];
+  const sse = [
+    { delta: { role: "assistant", reasoning_content: "Locate Save button." } },
+    {
+      delta: {
+        tool_calls: [
+          {
+            index: 0,
+            id: "call_r",
+            type: "function",
+            function: {
+              name: "desktop",
+              arguments: '{"steps":[{"action":"click","x":10,"y":20}]}',
+            },
+          },
+        ],
+      },
+    },
+    { delta: {}, finish_reason: "tool_calls" },
+  ]
+    .map(
+      (e) =>
+        "data: " +
+        JSON.stringify({
+          choices: [
+            { index: 0, delta: e.delta, finish_reason: e.finish_reason },
+          ],
+        }) +
+        "\n\n",
+    )
+    .join("");
+  await client(
+    async (_, options) => {
+      bodies.push(JSON.parse(options.body));
+      return bodies.length === 1
+        ? new Response(sse + "data: [DONE]\n\n", {
+            headers: { "Content-Type": "text/event-stream" },
+          })
+        : reply({ content: "Done" });
+    },
+    {
+      thinking: true,
+      act: async () => "Executed",
+      done: (answer) => answers.push(answer),
+    },
+  ).ask("Click Save");
+  assert.deepEqual(bodies[0].thinking, { type: "enabled" });
+  assert.deepEqual(bodies[1].thinking, { type: "enabled" });
+  assert.equal(
+    bodies[1].messages.at(-3).reasoning_content,
+    "Locate Save button.",
+  );
+  assert.deepEqual(answers, ["Done"]);
+});
+
 test("DeepSeek failures name DeepSeek", async () => {
   const errors = [];
   for (const status of [401, 402, 429, 500])
