@@ -168,12 +168,43 @@ test("an already executed click is never repeated and the model gets a fresh con
     [{ action: "click", x: 100, y: 200 }],
     [{ action: "scroll", dy: 300 }],
   ]);
-  assert.equal(frames, 3);
+  assert.equal(frames, 4);
   assert.match(
     requests[2].messages.at(-2).content,
-    /already ran\. Nothing was sent\./,
+    /click@110,205.*already ran\. Nothing was sent\./,
+  );
+  assert.match(
+    requests[2].messages.at(-1).content.at(-1).image_url.url,
+    /FRAME3$/,
   );
   assert.match(JSON.stringify(requests[3].messages), /never repeats a click/);
+});
+
+test("repeated-input checkpoint names the blocked redacted step", async () => {
+  const errors = [],
+    answers = [];
+  let requests = 0;
+  const client = makeClient(async () => {
+    requests++;
+    return toolResponse(
+      JSON.stringify({
+        steps: [{ action: "type", text: "private-repeat-value" }],
+      }),
+      "tool_calls",
+      "type-" + requests,
+    );
+  }, errors);
+  client.act = async () => "Done";
+  client.done = (answer) => answers.push(answer);
+  await client.ask("Fill the field");
+  assert.deepEqual(errors, []);
+  assert.equal(requests, 4);
+  assert.equal(answers.length, 1);
+  assert.match(
+    answers[0],
+    /Paused after 4 rounds and 1 actions \(repeated-input guard: type\(20 chars\)\)/,
+  );
+  assert(!answers[0].includes("private-repeat-value"));
 });
 
 test("a changed-target pause returns to the model with a fresh screen and no automatic replay", async () => {
@@ -241,7 +272,9 @@ test("target interruptions are bounded and end with a resumable checkpoint", asy
   }, errors);
   client.act = async () => {
     actions++;
-    throw Error("Paused · The target changed. Ask again.");
+    throw Object.assign(Error("Paused · The target changed. Ask again."), {
+      detail: "paint-pixel-mismatch",
+    });
   };
   client.done = (answer) => answers.push(answer);
   await client.ask("Finish the form");
@@ -250,7 +283,7 @@ test("target interruptions are bounded and end with a resumable checkpoint", asy
   assert.equal(actions, 3);
   assert.equal(answers.length, 1);
   assert.match(answers[0], /Paused after 3 rounds and 0 actions/);
-  assert.match(answers[0], /target kept changing/);
+  assert.match(answers[0], /target kept changing \(paint-pixel-mismatch\)/);
 });
 
 test("a real user takeover still stops the task instead of replanning", async () => {

@@ -29,12 +29,37 @@ test("task notes distinguish safe scrolling from repeated input", () => {
   run.begin();
   run.ran([{ action: "click", x: 100, y: 200, text: undefined }]);
   assert.equal(run.isRepeat([{ action: "click", x: 112, y: 207 }]), true);
+  assert.equal(run.isRepeat([{ action: "click", x: 115, y: 200 }]), false);
   assert.equal(run.isRepeat([{ action: "click", x: 150, y: 200 }]), false);
+  assert.equal(run.isRepeat([{ action: "click" }]), false);
+  run.begin();
+  run.ran([{ action: "click" }]);
+  assert.equal(run.isRepeat([{ action: "click", x: 0, y: 0 }]), false);
+  assert.equal(run.isRepeat([{ action: "click" }]), true);
   assert.equal(run.mayRepeat([{ action: "scroll", dy: 600 }]), true);
+  assert.equal(run.mayRepeat([{ action: "wait" }]), true);
+  for (const key of [
+    "tab",
+    "shift+tab",
+    "up",
+    "down",
+    "left",
+    "right",
+    "pageup",
+    "pagedown",
+    "backspace",
+  ])
+    assert.equal(run.mayRepeat([{ action: "press", text: key }]), true, key);
+  for (const key of ["enter", "space", "delete", "escape", "primary+enter"])
+    assert.equal(run.mayRepeat([{ action: "press", text: key }]), false, key);
   assert.equal(run.mayRepeat([{ action: "click", x: 100, y: 200 }]), false);
   assert.equal(
     run.mayRepeat([{ action: "scroll", dy: 600 }, { action: "click" }]),
     false,
+  );
+  assert.equal(
+    TaskRun.describe([{ action: "type", text: "secret" }]),
+    "type(6 chars)",
   );
 });
 

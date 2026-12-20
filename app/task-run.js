@@ -49,12 +49,30 @@ const rememberPlan = (steps) =>
     text: textDigest(text),
     dy,
   }));
+const repeatableKeys = new Set([
+  "tab",
+  "shift+tab",
+  "up",
+  "down",
+  "left",
+  "right",
+  "pageup",
+  "pagedown",
+  "backspace",
+]);
+const near = (a, b) =>
+  (a == null) === (b == null) && (a == null || Math.abs(a - b) <= 12);
 const looksLike = (current, saved) =>
   current.action === saved.action &&
   textDigest(current.text) === saved.text &&
   current.dy === saved.dy &&
-  Math.abs((current.x ?? 0) - (saved.x ?? 0)) <= 25 &&
-  Math.abs((current.y ?? 0) - (saved.y ?? 0)) <= 25;
+  near(current.x, saved.x) &&
+  near(current.y, saved.y);
+const repeatableStep = (step) =>
+  step.action === "scroll" ||
+  step.action === "wait" ||
+  (step.action === "press" &&
+    repeatableKeys.has(String(step.text).trim().toLowerCase()));
 
 class TaskRun {
   constructor(
@@ -135,9 +153,7 @@ class TaskRun {
     );
   }
   mayRepeat(steps) {
-    return (
-      !this.interruptedLast && steps.every((step) => step.action === "scroll")
-    );
+    return !this.interruptedLast && steps.every(repeatableStep);
   }
   snapshot(recent = 8) {
     const lines =
@@ -161,6 +177,7 @@ class TaskRun {
   }
 }
 
+TaskRun.describe = stepsSummary;
 TaskRun.defaults = Object.freeze({
   maxRounds: 48,
   maxMilliseconds: 240000,

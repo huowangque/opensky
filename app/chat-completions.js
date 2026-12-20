@@ -288,20 +288,24 @@ class ChatCompletions {
           continue;
         }
         if (task.isRepeat(checked) && !task.mayRepeat(checked)) {
+          const blocked = TaskRun.describe(checked);
           if (task.stalls >= task.maxRejections)
-            return this.pauseTask(text, task, "repeated-input guard");
+            return this.pauseTask(
+              text,
+              task,
+              blocked
+                ? "repeated-input guard: " + blocked
+                : "repeated-input guard",
+            );
           task.stalled(
-            "The exact input batch already ran. Nothing was sent by the guard.",
+            `Repeated input (${blocked}) already ran. Nothing was sent by the guard.`,
           );
           messages.at(-1).content.splice(1);
           messages.push(message, {
             role: "tool",
             tool_call_id: call.id,
-            content:
-              "That exact input already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the attached updated screen and choose a different next step, or finish only if the goal is visibly complete.",
+            content: `That exact input (${blocked}) already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the fresh screen and choose a different next step, or finish only if the goal is visibly complete.`,
           });
-          cachedFrame = url;
-          cachedHint = hint;
           if (messages.length > contextLimit)
             compactContext(messages, system, baseSystem, task);
           continue;
@@ -314,16 +318,24 @@ class ChatCompletions {
           if (turn.signal.aborted) return;
           if (!task || e?.reason === "user" || !targetChanged.test(e?.message))
             throw e;
-          task.interrupted(checked, e.message);
+          const detail = e?.detail ? ` [${e.detail}]` : "";
+          const note = e.message + detail;
+          task.interrupted(checked, note);
           if (task.interruptions >= task.maxInterruptions)
-            return this.pauseTask(text, task, "target kept changing");
+            return this.pauseTask(
+              text,
+              task,
+              e?.detail
+                ? `target kept changing (${e.detail})`
+                : "target kept changing",
+            );
           messages.at(-1).content.splice(1);
           messages.push(message, {
             role: "tool",
             tool_call_id: call.id,
             content:
               "Opensky stopped this batch because the target changed: " +
-              e.message +
+              note +
               " Some earlier steps may already have run; remaining steps were skipped. Do not repeat any input that may have run. Inspect the attached fresh screen and choose the next safe step, or explain what the user must do.",
           });
           if (messages.length > contextLimit)

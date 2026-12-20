@@ -32,7 +32,7 @@ The result states that earlier steps in the batch may already have run and that 
 
 ### Never repeat executed input
 
-The loop remembers the last executed batch. A consecutive batch with the same actions, text, scroll amount and pointer position within 25 normalized units is not sent again. The model receives a local result explaining what happened and must choose another step from the updated screen. Pure scrolling may repeat because moving further through a document is a legitimate action. After two consecutive repeat warnings, the task pauses with its checkpoint. A tool-call ID is consumed only when a batch actually runs, so a corrected call may replace a batch rejected before input.
+The loop remembers the last executed batch. A consecutive batch with the same actions, text, scroll amount and pointer position within 12 normalized units (keeping cursor-only clicks distinct from `(0, 0)`) is not sent again. The model receives a local result naming the blocked redacted step and a newly captured screen so it can choose another step. Pure scrolling, `wait`, and single navigation keys (`tab`, `shift+tab`, `up`, `down`, `left`, `right`, `pageup`, `pagedown`, `backspace`) may repeat when the previous batch was not interrupted. After two consecutive repeat warnings, the task pauses with a checkpoint that names the blocked step. A tool-call ID is consumed only when a batch actually runs, so a corrected call may replace a batch rejected before input.
 
 ### Bounded context and a small task ledger
 

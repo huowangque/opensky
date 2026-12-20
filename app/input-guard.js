@@ -180,7 +180,9 @@ async function typeWindowsText(text, driver, check, delay, target) {
       target &&
       (await foreground(active, check, delay, { expected: target, passing }));
     if (!target || now !== target)
-      throw Error("Paused · The target changed. Ask again.");
+      throw Object.assign(Error("Paused · The target changed. Ask again."), {
+        detail: now ? "typing-window-changed" : "typing-window-missing",
+      });
     await driver.type(character);
     await delay(15);
   }

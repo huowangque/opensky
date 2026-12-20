@@ -1521,7 +1521,10 @@ async function keyboardTarget(signal, check, expected) {
   else if (driver.keyboardTarget) target = await driver.keyboardTarget(signal);
   else return null;
   signal.throwIfAborted();
-  if (!target) throw Error("Paused · The target changed. Ask again.");
+  if (!target)
+    throw Object.assign(Error("Paused · The target changed. Ask again."), {
+      detail: "keyboard-target-missing",
+    });
   return target;
 }
 async function execute(steps, localOnly, resolveStep) {
@@ -1612,17 +1615,23 @@ async function execute(steps, localOnly, resolveStep) {
     // A wait or a workflow lookup can separate the launch from the first
     // input. Check the app again once that input has its own target.
     if (physical && atApp) {
-      if (!atApp()) throw Error("Paused · The target changed. Ask again.");
+      if (!atApp())
+        throw Object.assign(Error("Paused · The target changed. Ask again."), {
+          detail: "launched-app-not-front",
+        });
       atApp = null;
     }
     const checkKeys = async () => {
-      const changed = "Paused · The target changed. Ask again.";
+      const changed = (detail) =>
+        Object.assign(Error("Paused · The target changed. Ask again."), {
+          detail,
+        });
       if (
         target &&
         process.platform !== "win32" &&
         (await keyboardTarget(signal, check, target)) !== target
       )
-        throw Error(changed);
+        throw changed("keyboard-target-changed");
       await stays?.();
       // A focus lookup can itself await a helper. Check takeover again.
       await check();
@@ -1635,7 +1644,7 @@ async function execute(steps, localOnly, resolveStep) {
         process.platform === "win32" &&
         (await inFront(both, target)) !== target
       )
-        throw Error(changed);
+        throw changed("keyboard-target-changed");
       await stays?.();
     };
     // It arrives while the target is checked, and before any question.

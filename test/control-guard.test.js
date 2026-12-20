@@ -961,3 +961,26 @@ test("open_file asks manually with the resolved file name at every review level 
     assert.equal(result.frame, "before", mode);
   }
 });
+
+test("target-changed errors attach non-private diagnostic detail codes", async () => {
+  const { guard } = setup({
+    snapshot: () => view(button),
+    screen: ["different"],
+    reviewMode: () => "matters",
+  });
+  await guard.observe("before");
+  const error = await guard
+    .before({ action: "type", text: "secret" }, noop)
+    .catch((e) => e);
+  assert.match(error.message, /target changed/);
+  assert.equal(error.detail, "pixel-mismatch-no-watch");
+
+  const staleControl = await painted({
+    matches: () => false,
+  });
+  const controlError = await staleControl.guard
+    .before(click, noop)
+    .catch((e) => e);
+  assert.match(controlError.message, /target changed/);
+  assert.equal(controlError.detail, "paint-control-mismatch");
+});

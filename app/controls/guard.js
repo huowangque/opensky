@@ -65,9 +65,10 @@ function repeats(attempt, retry) {
   );
 }
 const asClick = ({ x, y }) => ({ action: "click", x, y });
-const stale = (reason = "target") => {
+const stale = (reason = "target", detail = reason) => {
   throw Object.assign(Error("Paused · The target changed. Ask again."), {
     reason,
+    detail,
   });
 };
 const needsFocus =
@@ -123,6 +124,17 @@ function keyArea(seen, now, touched = false) {
   }
   if (!seen.frame || !now.frame) return null;
   return still(seen.frame, now.frame) && overlap(seen.frame, everything);
+}
+function keyAreaDetail(seen, now, touched = false) {
+  if (!seen || !now) return "focus-unknown";
+  if (seen.window !== now.window) return "focus-window-changed";
+  if (seen.field && now.field) {
+    if (seen.field.id !== now.field.id) return "focus-field-changed";
+    if (!still(seen.field, now.field)) return "focus-field-moved";
+  }
+  if (!touched && seen.frame && now.frame && !still(seen.frame, now.frame))
+    return "window-frame-moved";
+  return "focus-area-changed";
 }
 // Whether keys clearly go to another window or control than before.
 const left = (from, to) =>
@@ -191,6 +203,7 @@ class Guard {
     this.unverified = false;
     this.unverifiedClick = false;
     this.lost = this.unseen = this.strayed = false;
+    this.lostDetail = "";
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
     this.typedBefore = false;
@@ -296,7 +309,8 @@ class Guard {
   // control. A second window can be visible beside the one with the keyboard.
   async backgroundButton(step, item, observation) {
     const { signal } = this;
-    if (!observation || step.action !== "click" || step.x == null) stale();
+    if (!observation || step.action !== "click" || step.x == null)
+      stale("target", "bg-no-observation");
     const { frame } = (await this.focused()) ?? {};
     signal.throwIfAborted();
     if (
@@ -306,10 +320,10 @@ class Guard {
         step.y >= frame.y &&
         step.y < frame.y + frame.h)
     )
-      stale();
+      stale("target", "bg-inside-focus");
     if (!item && !this.backgroundWindow) {
       const bounds = this.bounds();
-      if (!bounds) stale();
+      if (!bounds) stale("target", "no-bounds");
       const at = {
         x: Math.floor(bounds.x + (step.x * bounds.width) / 1000),
         y: Math.floor(bounds.y + (step.y * bounds.height) / 1000),
@@ -321,7 +335,7 @@ class Guard {
     if (!centerButton(step, item)) throw Error(needsFocus);
     const { control, window } = item.target;
     this.backgroundWindow ??= window;
-    if (this.backgroundWindow !== window) stale();
+    if (this.backgroundWindow !== window) stale("target", "bg-window-changed");
     item.target.at ??= {
       x: Math.floor(control.x + control.width / 2),
       y: Math.floor(control.y + control.height / 2),
@@ -386,11 +400,13 @@ class Guard {
   // the same name. Never replace it with a new snapshot at this position.
   async select(item) {
     const { signal } = this;
-    if ((await this.access.run("matches", item.target)) !== true) stale();
+    if ((await this.access.run("matches", item.target)) !== true)
+      stale("target", "select-control-mismatch");
     signal.throwIfAborted();
     const frame = await this.read();
     signal.throwIfAborted();
-    if (!frame || hit([item], item.x, item.y) !== item) stale();
+    if (!frame || hit([item], item.x, item.y) !== item)
+      stale("target", "select-hit-mismatch");
     this.observation = { frame, map: [item] };
   }
   async point(text, language) {
@@ -475,7 +491,7 @@ class Guard {
       // to its original window and hit-test it again without raising it.
       item = await this.backgroundButton(step, item, observation);
       signal.throwIfAborted();
-    } else if (item?.target.at) stale();
+    } else if (item?.target.at) stale("target", "bg-target-on-fg");
     if (mutates(step)) {
       this.attempt = signature(step, item);
       // A redraw can also replace the control at the same point.
@@ -484,7 +500,7 @@ class Guard {
         (repeats(this.attempt, this.retry) ||
           repeats(signature(step), this.retryPoint))
       )
-        stale();
+        stale("target", "retry-after-unconfirmed");
       if (repeats(this.attempt, this.retry))
         throw Error("Paused · That action had no visible effect.");
     }
@@ -502,7 +518,7 @@ class Guard {
       (click && this.hoverFrame(step)) ||
       (observation?.frame ?? (await this.read()));
     signal.throwIfAborted();
-    if (!frame) stale();
+    if (!frame) stale("target", "missing-frame");
     this.aimed = null;
     const seen = keys(step)
       ? await (observation ? observation.focus : this.focusedIn())
@@ -545,14 +561,15 @@ class Guard {
       signal.throwIfAborted();
       await check(true);
       // The question was about this app. Never answer it in another one.
-      if (app && this.front()?.id !== app.id) stale();
+      if (app && this.front()?.id !== app.id)
+        stale("target", "approved-app-changed");
       // It also quoted words from one window, so the key must go to that one.
       if (
         step.action !== "open_file" &&
         words &&
         !(await this.inWindow(await typed.window, item))
       )
-        stale();
+        stale("target", "approved-window-changed");
       signal.throwIfAborted();
     }
     // Document opens act on a verified path, not on screen pixels.
@@ -583,7 +600,7 @@ class Guard {
           at[what] - seen[what] > +(allowed === own);
         const touched = did("clicks", "click") || did("strokes", "keys");
         area = keyArea(seen, at, touched);
-        if (area === false) stale();
+        if (area === false) stale("target", keyAreaDetail(seen, at, touched));
         this.aimed = at;
       }
       if (this.patchMatches(frame, now, step, area)) break;
@@ -627,7 +644,8 @@ class Guard {
       // Only a foreground button can fall back to the real pointer, and
       // only if the helper confirms it didn't send anything.
       if (ok === "unsent" && background) throw Error(needsFocus);
-      if (ok === "unsent" && before.verify) stale();
+      if (ok === "unsent" && before.verify)
+        stale("target", "press-unsent-verified");
       if (ok === "unsent")
         return { frame, target: item.target, unanswered: true };
       // A timed-out activation may have succeeded. Never send a second click.
@@ -652,8 +670,9 @@ class Guard {
       await check();
       signal.throwIfAborted();
       if (this.observation !== observation || this.inFront() !== window)
-        stale();
-      if (this.clicks() !== clicks || this.strokes() !== strokes) stale("user");
+        stale("target", "watch-window-changed");
+      if (this.clicks() !== clicks || this.strokes() !== strokes)
+        stale("user", "user-input");
     };
   }
   // An icon can briefly redraw while a typed or spoken request is pending.
@@ -661,16 +680,22 @@ class Guard {
   // reference picture or accept a late answer about the original control.
   async waitForPaint(before, step) {
     const { watch, target, frame } = before;
-    if (!watch || before.verify) stale();
+    if (!watch || before.verify)
+      stale(
+        "target",
+        before.verify ? "paint-retry-exhausted" : "pixel-mismatch-no-watch",
+      );
     before.verify = watch;
     await watch();
     await this.delay(100);
     await watch();
-    if ((await this.access.run("matches", target)) !== true) stale();
+    if ((await this.access.run("matches", target)) !== true)
+      stale("target", "paint-control-mismatch");
     await watch();
     const now = await this.read();
     await watch();
-    if (!this.patchMatches(frame, now, step)) stale();
+    if (!this.patchMatches(frame, now, step))
+      stale("target", "paint-pixel-mismatch");
   }
   // Typing takes a while, and by clicking the person can choose another box, or
   // another chat in the same one. Call this before each part of the text. A page
@@ -693,18 +718,27 @@ class Guard {
     if (same === "late") {
       // Pixels alone can't confirm a control after a redraw or tell whether
       // a toggle changed while the person was considering the click.
-      if (before.verify || typeof target.control.state === "boolean") stale();
+      if (before.verify || typeof target.control.state === "boolean")
+        stale(
+          "target",
+          before.verify ? "late-after-verify" : "late-stateful-control",
+        );
       // The helper on Windows was too slow to say, which happens on a slow
       // computer. Then the picture decides, as it does for a control without a
       // name, and the button's window must still be the one with the keyboard.
       const at = await this.focused();
       signal.throwIfAborted();
-      if (at?.window !== target.window) stale();
-    } else if (target && same !== true) stale();
+      if (at?.window !== target.window) stale("target", "late-window-mismatch");
+    } else if (target && same !== true)
+      stale("target", same === null ? "control-no-answer" : "control-mismatch");
     const now = await this.read();
     signal.throwIfAborted();
     if (!this.patchMatches(frame, now, step)) {
-      if (same !== true) stale();
+      if (same !== true)
+        stale(
+          "target",
+          same === null ? "control-no-answer" : "recheck-control-late",
+        );
       await this.waitForPaint(before, step);
     }
     if (before.verify) await before.verify();
@@ -886,6 +920,13 @@ class Guard {
         waiting ||
         (step.action === "type" && elsewhereNow(this.aimed, at)));
     this.lost = lost;
+    this.lostDetail = lost
+      ? clicked
+        ? "user-clicked-before-keys"
+        : waiting
+          ? "waiting-for-app-window"
+          : "focus-left-after-typing"
+      : "";
     this.unseen = (same && !sent) || unconfirmed;
     this.unverified = this.unseen || lost;
     this.unverifiedClick = this.unverified && local;
