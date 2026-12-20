@@ -97,6 +97,8 @@ class TaskRun {
     this.rejections = 0;
     this.stalls = 0;
     this.interruptions = 0;
+    this.totalRejections = 0;
+    this.totalInterruptions = 0;
     this.interruptedLast = false;
     this.lines = [];
     this.lastPlan = null;
@@ -113,6 +115,7 @@ class TaskRun {
   }
   rejected(message) {
     this.rejections++;
+    this.totalRejections++;
     this.lines.push(
       `Round ${this.round}: rejected before input: ${oneLine(message, 180)}`,
     );
@@ -129,6 +132,8 @@ class TaskRun {
     this.rejections = 0;
     this.stalls = 0;
     this.interruptions = 0;
+    this.totalRejections = 0;
+    this.totalInterruptions = 0;
     this.interruptedLast = false;
     this.lines.push(
       `Round ${this.round}: ran ${oneLine(stepsSummary(steps), 260)}` +
@@ -137,6 +142,7 @@ class TaskRun {
   }
   interrupted(steps, message) {
     this.interruptions++;
+    this.totalInterruptions++;
     this.interruptedLast = true;
     this.lastPlan = rememberPlan(steps);
     this.rejections = 0;
@@ -173,7 +179,14 @@ class TaskRun {
     ].join("\n");
   }
   checkpoint(reason = "round budget reached") {
-    return `Paused after ${this.round} rounds and ${this.actions} actions (${reason}). Opensky kept a task checkpoint and did not assume the task was finished. Reply "continue" to resume from the latest screen.`;
+    const skips = [
+      this.totalRejections && `${this.totalRejections} rejected`,
+      this.totalInterruptions && `${this.totalInterruptions} interrupted`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const extra = skips ? `; ${skips}` : "";
+    return `Paused after ${this.round} rounds and ${this.actions} actions${extra} (${reason}). Opensky kept a task checkpoint and did not assume the task was finished. Reply "continue" to resume from the latest screen.`;
   }
 }
 

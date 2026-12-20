@@ -173,6 +173,7 @@ test("an already executed click is never repeated and the model gets a fresh con
     requests[2].messages.at(-2).content,
     /click@110,205.*already ran\. Nothing was sent\./,
   );
+  assert.match(requests[2].messages.at(-2).content, /press\("enter"\)/);
   assert.match(
     requests[2].messages.at(-1).content.at(-1).image_url.url,
     /FRAME3$/,

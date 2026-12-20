@@ -301,10 +301,18 @@ class ChatCompletions {
             `Repeated input (${blocked}) already ran. Nothing was sent by the guard.`,
           );
           messages.at(-1).content.splice(1);
+          const hasClick = checked.some((step) =>
+            step.action.includes("click"),
+          );
+          const alternative = hasClick
+            ? ' Do not click near that coordinate again. If submitting a chat message or form, check whether it was already sent before trying press("enter"), or stop and ask the user.'
+            : "";
           messages.push(message, {
             role: "tool",
             tool_call_id: call.id,
-            content: `That exact input (${blocked}) already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the fresh screen and choose a different next step, or finish only if the goal is visibly complete.`,
+            content:
+              `That exact input (${blocked}) already ran. Nothing was sent. Opensky never repeats a click or keystroke automatically. Inspect the fresh screen and choose a different next step, or finish only if the goal is visibly complete.` +
+              alternative,
           });
           if (messages.length > contextLimit)
             compactContext(messages, system, baseSystem, task);

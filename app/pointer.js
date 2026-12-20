@@ -27,7 +27,7 @@ class Pointer {
       // Windows can keep it there, whatever the hand does.
       this.driver.pin?.(place);
       // Apps need a moment to notice what is under the pointer.
-      await this.delay(15);
+      await this.delay(30);
       await check();
       // A hand on the mouse may have moved it meanwhile. Moving again is safe.
       // The click itself says where it belongs.

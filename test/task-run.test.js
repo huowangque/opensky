@@ -98,6 +98,7 @@ test("a rejected or stalled round is recorded without counting an action", () =>
   assert.equal(run.stalls, 1);
   assert.match(run.snapshot(), /rejected before input: Unsupported shortcut/);
   assert.match(run.snapshot(), /not sent: The same click already ran/);
+  assert.match(run.checkpoint("stopped"), /; 1 rejected/);
 });
 
 test("an interrupted batch stays recorded so a possibly sent input is not replayed", () => {

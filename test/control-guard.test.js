@@ -31,6 +31,7 @@ function setup({
   press = () => true,
   matches = () => true,
   reviewMode,
+  platform = "darwin",
 } = {}) {
   const events = [];
   const guard = new Guard({
@@ -58,6 +59,7 @@ function setup({
     showLabel: (s) => events.push(s),
     delay: noop,
     reviewMode,
+    platform,
   });
   return { guard, events };
 }
@@ -983,4 +985,21 @@ test("target-changed errors attach non-private diagnostic detail codes", async (
     .catch((e) => e);
   assert.match(controlError.message, /target changed/);
   assert.equal(controlError.detail, "paint-control-mismatch");
+});
+
+test("foreground Windows button clicks use a verified pointer click instead of UIA Invoke", async () => {
+  for (const name of ["Search", "发送"]) {
+    const { guard, events } = setup({
+      snapshot: () => view({ ...button, name }),
+      platform: "win32",
+    });
+    await guard.observe("before");
+    const result = await guard.before(click, noop);
+    assert.equal(result.pressed, undefined, name);
+    assert.equal(result.target.control.name, name);
+    assert.deepEqual(events, ["ask"], name);
+    const invoked = await guard.after(click, false, { invoked: true });
+    assert.match(invoked, /accessibility Invoke/);
+    assert.match(invoked, /press\("enter"\)/);
+  }
 });

@@ -163,6 +163,7 @@ class Guard {
     strokes = () => null,
     inFront = () => null,
     multiple = () => false,
+    platform = process.platform,
   }) {
     Object.assign(this, {
       access,
@@ -178,6 +179,7 @@ class Guard {
       strokes,
       inFront,
       multiple,
+      platform,
     });
     this.reset();
   }
@@ -617,7 +619,10 @@ class Guard {
     const verify = before.verify ?? check;
     await verify();
     if (!item) return { frame };
-    if (centerButton(step, item)) {
+    // Custom Electron/Chromium buttons on Windows can ignore UIA Invoke while
+    // reporting success. Only background clicks stay on UIA Invoke; foreground
+    // clicks use a verified pointer click and restore the user's cursor.
+    if (centerButton(step, item) && (this.platform !== "win32" || background)) {
       // Native activation can await a slow app. Preserve takeover while it runs.
       let paused;
       const poll = setInterval(
@@ -777,7 +782,7 @@ class Guard {
   async after(
     step,
     more,
-    { arrived = false, settle = false, hand, target } = {},
+    { arrived = false, settle = false, hand, target, invoked = false } = {},
   ) {
     if (!mutates(step)) return "";
     this.newest = null;
@@ -946,9 +951,13 @@ class Guard {
         "The app did not confirm the expected change. Do not repeat the click or assume it worked." +
         (more ? " Remaining actions were skipped." : "")
       );
+    const invokeHint =
+      invoked && local
+        ? ' This button used accessibility Invoke without a mouse click, which some apps ignore. Check whether it already worked before trying press("enter") or asking the user.'
+        : "";
     if (sent) return uncertainClick;
     return this.unverified
-      ? (local ? uncertainClick : uncertain) +
+      ? (local ? uncertainClick + invokeHint : uncertain) +
           (more ? " Remaining actions were skipped." : "")
       : changed;
   }

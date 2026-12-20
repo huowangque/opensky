@@ -41,6 +41,7 @@ function setup(t, controls = [other, save], reviewMode) {
     },
     delay: async () => {},
     reviewMode: () => reviewMode || "all",
+    platform: "darwin",
   });
   const numbers = new Numbers({
     guard,

@@ -1707,7 +1707,7 @@ async function execute(steps, localOnly, resolveStep) {
     };
     starts({ strokes: mac && a === "press" ? 1 : 0 });
     const stays = !localOnly && target ? guard.stays() : null;
-    const verify = async () => {
+    const verify = async (invoked = false) => {
       if (localOnly) return;
       if (token !== epoch) throw Error("Cancelled");
       if (a === "move") return guard.hover(s, before);
@@ -1716,6 +1716,7 @@ async function execute(steps, localOnly, resolveStep) {
         settle: true,
         hand,
         target: before.target,
+        invoked,
       });
       if (feedback) result = [result, feedback].filter(Boolean).join(" ");
     };
@@ -1723,7 +1724,7 @@ async function execute(steps, localOnly, resolveStep) {
       Object.assign(hand, before.hands);
       tapPointer();
       await delay(55);
-      await verify();
+      await verify(true);
       if (guard.unverified) break;
       continue;
     }

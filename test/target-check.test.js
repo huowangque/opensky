@@ -886,20 +886,31 @@ test("a Windows icon redraw must return to the original pixels before activation
         };
       assert.equal(target.window, "browser");
       assert.equal(target.control.id, "inbox");
-      if (op === "press") {
-        await target.check();
-        actions.push(op);
-      }
+      if (op === "press") await target.check();
+      actions.push(op);
       return true;
     };
     await desk.look();
     desk.draw("icon", 0);
     if (transient) desk.onWait = () => desk.draw("icon", 240);
     const pending = desk.guard.before(click, fine);
-    if (transient) await pending;
-    else await assert.rejects(pending, changed);
+    if (transient) {
+      const before = await pending;
+      if (process.platform === "win32") {
+        assert.equal(before.pressed, undefined);
+        assert.equal(before.target.control.id, "inbox");
+        await desk.guard.recheck(before, click);
+      }
+    } else await assert.rejects(pending, changed);
     assert.equal(desk.waits, 1);
-    assert.deepEqual(actions, transient ? ["press"] : []);
+    assert.deepEqual(
+      actions,
+      transient
+        ? process.platform === "win32"
+          ? ["matches", "matches"]
+          : ["matches", "press"]
+        : ["matches"],
+    );
   }
 });
 
