@@ -786,6 +786,24 @@ const korean = {
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "로컬 모델이 {seconds}초 안에 응답하지 않았습니다. 더 작은 모델을 사용하거나 요청을 줄여 보세요.",
+  "Speech service": "음성 인식 서비스",
+  "This computer": "이 컴퓨터",
+  "Free and offline. Uses built-in Whisper.":
+    "무료 오프라인. 내장 Whisper를 사용합니다.",
+  "Free SenseVoiceSmall API. Strong Chinese and English.":
+    "무료 SenseVoiceSmall API. 중국어와 영어에 강합니다.",
+  "Free tier Whisper Large v3 Turbo API.":
+    "무료 한도 Whisper Large v3 Turbo API.",
+  "Custom speech API": "사용자 지정 음성 API",
+  "OpenAI-compatible /audio/transcriptions endpoint.":
+    "OpenAI 호환 /audio/transcriptions 엔드포인트.",
+  "Base URL": "기본 URL",
+  "Speech model": "음성 모델",
+  "Remove key": "키 삭제",
+  "Your speech goes to {service} to be turned into text.":
+    "음성을 텍스트로 변환하기 위해 {service}로 전송합니다.",
+  "{service} speech timed out. Try again.":
+    "{service} 음성 인식 시간이 초과되었습니다. 다시 시도하세요.",
 };
 
 const simplifiedChinese = {
@@ -1579,6 +1597,22 @@ const simplifiedChinese = {
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
+  "Speech service": "语音识别服务",
+  "This computer": "此电脑",
+  "Free and offline. Uses built-in Whisper.": "免费离线，使用内置 Whisper。",
+  "Free SenseVoiceSmall API. Strong Chinese and English.":
+    "免费 SenseVoiceSmall API，中英文识别强。",
+  "Free tier Whisper Large v3 Turbo API.":
+    "提供免费额度的 Whisper Large v3 Turbo API。",
+  "Custom speech API": "自定义语音 API",
+  "OpenAI-compatible /audio/transcriptions endpoint.":
+    "兼容 OpenAI 的 /audio/transcriptions 接口。",
+  "Base URL": "接口地址",
+  "Speech model": "语音模型",
+  "Remove key": "移除密钥",
+  "Your speech goes to {service} to be turned into text.":
+    "你的语音会发送到 {service} 进行文字转写。",
+  "{service} speech timed out. Try again.": "{service} 语音识别超时，请重试。",
 };
 
 const traditionalChinese = {
@@ -2373,6 +2407,22 @@ const traditionalChinese = {
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
+  "Speech service": "語音辨識服務",
+  "This computer": "這台電腦",
+  "Free and offline. Uses built-in Whisper.": "免費離線，使用內建 Whisper。",
+  "Free SenseVoiceSmall API. Strong Chinese and English.":
+    "免費 SenseVoiceSmall API，中英文辨識強。",
+  "Free tier Whisper Large v3 Turbo API.":
+    "提供免費額度的 Whisper Large v3 Turbo API。",
+  "Custom speech API": "自訂語音 API",
+  "OpenAI-compatible /audio/transcriptions endpoint.":
+    "相容 OpenAI 的 /audio/transcriptions 端點。",
+  "Base URL": "介面網址",
+  "Speech model": "語音模型",
+  "Remove key": "移除金鑰",
+  "Your speech goes to {service} to be turned into text.":
+    "你的語音會傳送到 {service} 進行文字轉寫。",
+  "{service} speech timed out. Try again.": "{service} 語音辨識逾時，請重試。",
 };
 
 const translations = {

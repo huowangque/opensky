@@ -45,10 +45,16 @@ class Speech {
   }
   // `complete` says whether these words are a whole built-in command. It must
   // not act on them.
-  useLocalTranscription(recognize, onPartial, complete = () => false) {
-    this.pauseBlocks = 13;
+  useLocalTranscription(
+    recognize,
+    onPartial,
+    complete = () => false,
+    { speculative = true } = {},
+  ) {
+    this.speculative = speculative;
+    this.pauseBlocks = speculative ? 13 : thinkingBlocks;
     this.recognize = recognize;
-    this.onPartial = onPartial;
+    this.onPartial = speculative ? onPartial : null;
     this.complete = complete;
   }
   discardTranscript() {
@@ -186,6 +192,7 @@ class Speech {
       // server during longer dictation.
       if (
         this.recognize &&
+        this.speculative !== false &&
         this.quiet === this.pauseBlocks - 7 &&
         this.parts.length <= 150 &&
         this.attempts < 2

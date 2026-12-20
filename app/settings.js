@@ -110,8 +110,19 @@ function aiStatus() {
 }
 // Where the sound goes. Only ChatGPT works both ways without a live
 // conversation, so only there it's a choice.
+function speechLine() {
+  const speech = prefs.speech;
+  if (!speech || speech.provider === "local") return tr("This computer");
+  return tr(speech.label);
+}
 function hearing() {
   const computer = { computer: here() };
+  if (prefs.hears === "cloud")
+    return tip(
+      tr("Your speech goes to {service} to be turned into text.", {
+        service: speechLine(),
+      }),
+    );
   if (prefs.provider !== "chatgpt")
     return tip(
       prefs.hears === "ai"
@@ -147,6 +158,7 @@ const connect = async (connection, model) => {
 const section = (name, title, detail, props) =>
   opens(title, detail, () => go(name), { ...props, "data-page": name });
 
+let speechDraft = null;
 const pages = {
   main() {
     const off = accessRows().some((r) => r.off);
@@ -163,7 +175,11 @@ const pages = {
             ? tr("Heard by {service}", {
                 service: tr(serviceName(prefs.provider)),
               })
-            : tr("Turned into text on {computer}", { computer: here() }),
+            : prefs.hears === "cloud"
+              ? tr("Heard by {service}", {
+                  service: speechLine(),
+                })
+              : tr("Turned into text on {computer}", { computer: here() }),
       ),
       section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
       section(
@@ -375,6 +391,7 @@ const pages = {
         attempt((on) => set("voice", on)),
       ),
       section("language", tr("Language"), languageName(prefs.language)),
+      section("speech", tr("Speech service"), speechLine()),
       prefs.voice &&
         toggles(
           tr("Start listening when Opensky opens"),
@@ -387,6 +404,129 @@ const pages = {
           attempt((on) => set("autoListen", on)),
         ),
       hearing(),
+    ];
+  },
+  speech() {
+    const current = prefs.speech || {
+      provider: "local",
+      model: "",
+      baseUrl: "",
+      saved: false,
+      env: null,
+    };
+    const selected = speechDraft || current.provider;
+    const isCurrent = selected === current.provider;
+    const baseInput = h("input.find", {
+      placeholder: "https://api.example.com/v1",
+      "aria-label": tr("Base URL"),
+      value: isCurrent && selected === "custom" ? current.baseUrl : "",
+    });
+    const modelInput = h("input.find", {
+      placeholder:
+        selected === "siliconflow"
+          ? "FunAudioLLM/SenseVoiceSmall"
+          : selected === "groq"
+            ? "whisper-large-v3-turbo"
+            : "whisper-1",
+      "aria-label": tr("Speech model"),
+      value: isCurrent ? current.model || "" : "",
+    });
+    const keyInput = h("input.find", {
+      type: "password",
+      autocomplete: "off",
+      placeholder:
+        isCurrent && current.env
+          ? tr("Key from {variable}", { variable: current.env })
+          : isCurrent && current.saved
+            ? tr("Key saved on {computer}", { computer: here() })
+            : tr("Paste your API key"),
+      "aria-label": tr("API key"),
+    });
+    const save = async (provider, remove = false, keepFields = false) => {
+      if (provider === "custom" && !keepFields) {
+        speechDraft = "custom";
+        return go("speech");
+      }
+      const saved = await sky.invoke("saveSpeech", {
+        provider,
+        baseUrl: keepFields ? baseInput.value.trim() : "",
+        model: keepFields ? modelInput.value.trim() : "",
+        key: keepFields ? keyInput.value.trim() : "",
+        remove,
+      });
+      speechDraft = null;
+      if (saved) applyPrefs(saved);
+      go("speech");
+    };
+    const list = choices(
+      tr("Speech service"),
+      [
+        {
+          value: "local",
+          title: tr("This computer"),
+          detail: tr("Free and offline. Uses built-in Whisper."),
+        },
+        {
+          value: "siliconflow",
+          title: "SiliconFlow",
+          detail: tr("Free SenseVoiceSmall API. Strong Chinese and English."),
+        },
+        {
+          value: "groq",
+          title: "Groq",
+          detail: tr("Free tier Whisper Large v3 Turbo API."),
+        },
+        {
+          value: "custom",
+          title: tr("Custom speech API"),
+          detail: tr("OpenAI-compatible /audio/transcriptions endpoint."),
+        },
+      ],
+      selected,
+      attempt((id) => save(id)),
+    );
+    if (selected === "local")
+      return [
+        list,
+        tip(
+          tr(
+            "Speech is turned into text on {computer}. The sound is never saved or sent.",
+            { computer: here() },
+          ),
+        ),
+      ];
+    const buttons = [
+      btn(
+        "pri",
+        tr("Save"),
+        quietly(() => save(selected, false, true)),
+      ),
+    ];
+    if (isCurrent && current.saved)
+      buttons.push(
+        btn(
+          "sec",
+          tr("Remove key"),
+          quietly(() => save(selected, true, true)),
+        ),
+      );
+    const service =
+      selected === "siliconflow"
+        ? "SiliconFlow"
+        : selected === "groq"
+          ? "Groq"
+          : tr("Custom speech API");
+    return [
+      list,
+      selected === "custom" && baseInput,
+      modelInput,
+      !(isCurrent && current.env) && keyInput,
+      two(...buttons),
+      tip(
+        tr("Your speech goes to {service} to be turned into text.", {
+          service,
+        }),
+      ),
     ];
   },
   language() {
@@ -649,6 +789,7 @@ const titles = {
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
+  speech: ["Speech service", "voice"],
   language: ["Language", "voice"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],

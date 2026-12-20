@@ -42,6 +42,7 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | TrustedRouter API | Opensky uses TrustedRouter’s public model catalog without credentials. For model requests, TrustedRouter and the model provider receive your prompt or transcript, custom instructions, recent conversation, tool results and current screenshots. Whisper transcribes microphone audio on this computer. Exact built-in commands bypass the gateway. |
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your selected screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
+| Optional speech API (`Settings → Voice → Speech service`) | Off by default. If you explicitly select SiliconFlow (`FunAudioLLM/SenseVoiceSmall`), Groq (`whisper-large-v3-turbo`), or a custom OpenAI-compatible `/audio/transcriptions` endpoint, microphone clips for commands are sent only to that service after end-of-speech (one request per utterance, no speculative partials, no redirects, no fallback to another service). Keys are stored encrypted in the OS keychain and bound to the selected provider and URL. Voice approvals (“Allow”) and Setup voice trials stay local on Whisper. |
 
 ### Long running tool tasks
 

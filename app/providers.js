@@ -59,8 +59,18 @@ const variables = {
 // environment inherited by helpers, browsers and other apps we start.
 function takeProviderEnvironment(env) {
   const settings = Object.create(null);
-  const names = new Set(Object.values(variables));
-  for (const name of [...names, "OPENSKY_CUSTOM_BASE_URL", "OPENSKY_MODEL"]) {
+  const names = new Set([
+    ...Object.values(variables),
+    "SILICONFLOW_API_KEY",
+    "GROQ_API_KEY",
+    "OPENSKY_STT_API_KEY",
+  ]);
+  for (const name of [
+    ...names,
+    "OPENSKY_CUSTOM_BASE_URL",
+    "OPENSKY_STT_BASE_URL",
+    "OPENSKY_MODEL",
+  ]) {
     if (env[name] !== undefined) settings[name] = env[name];
   }
   // Windows names are case-insensitive. A spread copy of process.env isn't.

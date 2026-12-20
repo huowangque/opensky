@@ -730,3 +730,23 @@ test("Windows stops starting a helper that never answers", async () => {
   assert.equal(children.length, 3);
   adapter.dispose();
 });
+
+test("Windows point lookup uses the warm read-only helper without invoke requirement", async () => {
+  const { adapter: reader, children } = await ready(keys());
+  const cold = bridge({ reader });
+  try {
+    const read = cold.adapter.point({ x: 250, y: 300 });
+    await turn();
+    assert.equal(cold.lines.length, 0);
+    const asked = children[0].asked.at(-1);
+    assert.equal(asked.point, true);
+    assert.equal(asked.x, 250);
+    assert.equal(asked.y, 300);
+    children[0].stdout.write(
+      JSON.stringify({ id: asked.id, view: snapshot }) + "\n",
+    );
+    assert.equal((await read).controls.length, 1);
+  } finally {
+    reader.dispose();
+  }
+});

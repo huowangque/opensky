@@ -487,6 +487,25 @@ class Guard {
         ? hit(await (observation.map ??= this.map()), step.x, step.y)
         : null;
     signal.throwIfAborted();
+    if (
+      !item &&
+      !background &&
+      click &&
+      step.x != null &&
+      observation &&
+      this.access.point
+    ) {
+      const bounds = this.bounds();
+      if (bounds) {
+        const found = await this.access.point({
+          x: Math.floor(bounds.x + (step.x * bounds.width) / 1000),
+          y: Math.floor(bounds.y + (step.y * bounds.height) / 1000),
+          signal,
+        });
+        signal.throwIfAborted();
+        item = hit(controlMap(found, bounds, false), step.x, step.y);
+      }
+    }
     if (background) {
       // No global pointer fallback, even if the helper times out. A person
       // may have switched apps since the picture, so bind that same button

@@ -56,8 +56,17 @@ const {
   transcribe,
   endpoint,
   usePackagedWhisper,
+  useCloudSpeech,
+  isCloudSpeechActive,
   WhisperUnavailable,
 } = require("./local-services");
+const {
+  speechProvider,
+  speechSettings,
+  saveSpeechConfig,
+  speechReady,
+  transcribeCloud,
+} = require("./cloud-speech");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
@@ -401,7 +410,7 @@ let answer, answered;
 async function canHearAnswer(signal) {
   if (!voice || !whisperLanguage(config.language)) return false;
   return Promise.race([
-    ready("whisper", fetch, signal).then(
+    ready("whisper", fetch, signal, { localOnly: true }).then(
       () => true,
       () => false,
     ),
@@ -416,7 +425,7 @@ function listenForAnswer({ words, answer: reply, level }) {
     level,
     answer: reply,
     transcribe: (audio, signal) =>
-      transcribe(audio, fetch, signal, language, tr),
+      transcribe(audio, fetch, signal, language, tr, { localOnly: true }),
   });
   answer = heard;
   return {
@@ -608,8 +617,9 @@ function settings() {
     locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
-    // Who turns speech into text: this computer or the AI itself.
-    hears: hearsDirectly() ? "ai" : "here",
+    // Who turns speech into text: this computer, a speech API or the AI itself.
+    hears: hearsDirectly() ? "ai" : isCloudSpeechActive() ? "cloud" : "here",
+    speech: speechSettings(config, providerEnv),
     language: languageCode(config.language),
     languages: languageCatalog(),
     preferences: config.preferences || "",
@@ -632,7 +642,7 @@ function settings() {
     startedAtLogin,
     voice: config.voice !== false,
     autoListen: listensOnOpen(config, {
-      voiceHere: !!whisper,
+      voiceHere: !!whisper || isCloudSpeechActive(),
       direct: hearsDirectly(),
     }),
     packagedVoice: !!whisper,
@@ -834,6 +844,13 @@ handle("connect", async (choice) => {
       left: { label: tr("Change"), act: "settings", page: "ask" },
       right: { label: tr("OK"), act: "dismiss" },
     });
+  return settings();
+});
+handle("saveSpeech", (choice) => {
+  const next = saveSpeechConfig(config, choice, safeStorage, providerEnv);
+  write(next);
+  stop();
+  refreshSettings();
   return settings();
 });
 handle("forgetKey", () => {
@@ -2155,7 +2172,11 @@ async function startListening(requested, automatic) {
     setup.open("ai");
     return;
   }
-  if (!hearsDirectly() && !whisperLanguage(config.language))
+  if (
+    !hearsDirectly() &&
+    !isCloudSpeechActive() &&
+    !whisperLanguage(config.language)
+  )
     throw Error(
       "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
@@ -2574,6 +2595,21 @@ else
       }
     }
     packagedWhisper();
+    useCloudSpeech({
+      active: () => speechProvider(config) !== "local",
+      ready: () => speechReady(config, safeStorage, providerEnv),
+      transcribe: (audio, request, signal, lang, translateFn) =>
+        transcribeCloud(
+          audio,
+          config,
+          safeStorage,
+          request,
+          signal,
+          lang,
+          translateFn,
+          providerEnv,
+        ),
+    });
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
@@ -2623,7 +2659,9 @@ else
       setup = new Setup({
         permissions: permissionState,
         transcribe: (audio, signal) =>
-          transcribe(audio, fetch, signal, languageCode(config.language), tr),
+          transcribe(audio, fetch, signal, languageCode(config.language), tr, {
+            localOnly: true,
+          }),
         isScroll: (text) =>
           shortcuts.match(text, config.language)?.action === "scroll",
         stopListening: () => {

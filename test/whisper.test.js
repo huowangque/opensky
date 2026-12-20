@@ -4,7 +4,7 @@ const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { WhisperServer, files } = require("../app/whisper");
+const { WhisperServer, files, serverThreads } = require("../app/whisper");
 const {
   ready,
   transcribe,
@@ -59,6 +59,15 @@ test("the packaged server is private to Opensky and starts once", async () => {
   const { args, cwd, stdio } = launched[0];
   assert.equal(args[args.indexOf("--host") + 1], "127.0.0.1");
   assert(a.endsWith(args[args.indexOf("--request-path") + 1]));
+  assert(args.includes("--suppress-nst"));
+  const threadsIndex = args.indexOf("--threads");
+  assert(threadsIndex >= 0 && threadsIndex < args.indexOf("--model"));
+  const threads = Number(args[threadsIndex + 1]);
+  assert(Number.isInteger(threads) && threads >= 1 && threads <= 8);
+  assert.deepEqual(
+    [2, 4, 6, 8, 12, 32].map((cores) => serverThreads(cores)),
+    [2, 4, 4, 6, 8, 8],
+  );
   // A user name outside the Windows code page must not reach the server.
   assert.equal(cwd, "/speech");
   assert.equal(path.basename(args.at(-1)), args.at(-1));

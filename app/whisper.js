@@ -2,6 +2,7 @@ const childProcess = require("node:child_process");
 const { randomBytes } = require("node:crypto");
 const { existsSync } = require("node:fs");
 const { createServer } = require("node:net");
+const os = require("node:os");
 const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { wave } = require("./speech");
@@ -17,6 +18,10 @@ function programs(platform) {
 }
 const files = (platform) => [...programs(platform), model, "LICENSE"];
 const illegalInstruction = 0xc000001d;
+
+function serverThreads(cores = os.availableParallelism()) {
+  return Math.max(1, Math.min(8, cores > 4 ? cores - 2 : cores));
+}
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -158,6 +163,7 @@ class WhisperServer extends PackagedServer {
     // characters outside the Windows code page, like some account names.
     return [
       ["--host", "127.0.0.1", "--port", String(port)],
+      ["--threads", String(serverThreads()), "--suppress-nst"],
       ["--request-path", path, "--model", model],
     ].flat();
   }
@@ -186,6 +192,7 @@ module.exports = {
   WhisperServer,
   files,
   programs,
+  serverThreads,
   model,
   modelDigest,
 };

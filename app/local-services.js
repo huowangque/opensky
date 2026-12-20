@@ -13,8 +13,15 @@ function endpoint(name, env = process.env) {
 }
 // The speech server packaged with Opensky. Without it, people run their own.
 let packaged = null;
+let cloud = null;
 function usePackagedWhisper(server) {
   packaged = server;
+}
+function useCloudSpeech(handler) {
+  cloud = handler;
+}
+function isCloudSpeechActive() {
+  return !!cloud?.active();
 }
 class WhisperUnavailable extends Error {
   constructor(
@@ -95,7 +102,12 @@ async function verifyOllama(model, request = fetch, signal) {
   )
     throw Error("Choose an installed Ollama model with vision support.");
 }
-async function ready(name, request = fetch, signal) {
+async function ready(name, request = fetch, signal, options) {
+  if (name === "whisper" && !options?.localOnly && cloud?.active()) {
+    await cloud.ready(request, signal);
+    signal?.throwIfAborted();
+    return;
+  }
   if (name === "whisper" && packaged) {
     // Never look for another speech server when this installation is damaged.
     if (packaged.incomplete)
@@ -210,13 +222,18 @@ async function discover(provider, request = fetch, checkSpeech = true) {
     speech: provider === "minicpm" ? !result.error : await speech,
   };
 }
-// Short utterances in these scripts are prone to homophones and romanization.
-// Use nouns only. An echoed hint must never be an executable command.
+// Short utterances in these scripts are prone to homophones, script drift and
+// romanization. Use nouns only. An echoed hint must never be a command.
+const zhHansHint =
+  "桌面、浏览器、计算器、设置、文档、窗口、标签页、按钮、发送、回车。";
 const vocabulary = {
   ar: "الحاسوب، الآلة الحاسبة، المتصفح، البريد، الإعدادات، التقويم.",
   hi: "डेस्कटॉप, कैलकुलेटर, ब्राउज़र, ईमेल, सेटिंग्स, कैलेंडर।",
   ja: "デスクトップ、電卓、ブラウザ、メール、設定、カレンダー。",
   ko: "데스크톱, 계산기, 브라우저, 메일, 설정, 달력.",
+  zh: zhHansHint,
+  "zh-Hans": zhHansHint,
+  "zh-Hant": "桌面、瀏覽器、計算器、設定、文件、視窗、分頁、按鈕、傳送、輸入。",
 };
 // A request that hit its own deadline, not a turn the person cancelled.
 // The message reports the limit, so it can't drift from the timer.
@@ -228,7 +245,9 @@ function timeoutError(error, signal, ms, text, tr) {
   });
 }
 const whisperTimeout = 30000;
-async function transcribe(wav, request, signal, language, tr) {
+async function transcribe(wav, request, signal, language, tr, options) {
+  if (!options?.localOnly && cloud?.active())
+    return cloud.transcribe(wav, request, signal, language, tr);
   const token = whisperLanguage(language);
   if (!token)
     throw Error(
@@ -249,7 +268,10 @@ async function transcribe(wav, request, signal, language, tr) {
   form.append("temperature", "0");
   form.append("language", token);
   form.append("translate", "false");
-  const hint = vocabulary[token];
+  const hint =
+    (Object.hasOwn(vocabulary, language) && vocabulary[language]) ||
+    (Object.hasOwn(vocabulary, token) && vocabulary[token]) ||
+    undefined;
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
     signal,
@@ -300,6 +322,8 @@ async function transcribe(wav, request, signal, language, tr) {
 module.exports = {
   WhisperUnavailable,
   usePackagedWhisper,
+  useCloudSpeech,
+  isCloudSpeechActive,
   studioId,
   endpoint,
   localModel,

@@ -407,6 +407,7 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 | Who hears you | When |
 | --- | --- |
 | Only your computer | The normal way on a Mac and on Windows, with ChatGPT, any key or your own server |
+| A speech API you choose | Optional in **Settings → Voice → Speech service** (SiliconFlow `FunAudioLLM/SenseVoiceSmall`, Groq `whisper-large-v3-turbo`, or a custom OpenAI-compatible `/audio/transcriptions` endpoint). Sends one clip after you stop speaking, never falls back to another service, and keeps approval answers and Setup trials local |
 | The AI | In a live conversation. Also with ChatGPT if you turn off **Turn speech into text on this computer**, and on Linux with ChatGPT or OpenRouter if the model understands speech |
 
 **Why it feels quick.** Opensky starts turning your words into text during the short pause at the end of your sentence. If you keep talking, it throws that away and waits. A built-in command such as “Scroll down” can run in [about a quarter of a second](docs/fast-voice.md).

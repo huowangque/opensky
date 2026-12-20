@@ -76,6 +76,10 @@ class Access {
       this.keys.run("focus"),
     ));
   }
+  point(target) {
+    if (!this.adapter?.point) return null;
+    return this.run("point", target);
+  }
   // Windows needs a few seconds to get ready for that question.
   warm() {
     this.keys?.adapter.warm?.();

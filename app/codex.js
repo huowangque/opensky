@@ -12,7 +12,7 @@ const {
   LocalCommands,
 } = require("./commands");
 const { complete } = require("./complete");
-const { ready, transcribe } = require("./local-services");
+const { ready, transcribe, isCloudSpeechActive } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
@@ -220,6 +220,7 @@ class Subscription {
             complete(text, this.shortcuts, this.language)
           );
         },
+        { speculative: !isCloudSpeechActive() },
       );
     }
     this.ready = this.start();

@@ -1003,3 +1003,44 @@ test("foreground Windows button clicks use a verified pointer click instead of U
     assert.match(invoked, /press\("enter"\)/);
   }
 });
+
+test("foreground click falls back to a point lookup when the snapshot misses a control", async () => {
+  const sendButton = {
+    ...button,
+    id: "late-send",
+    name: "发送",
+    x: 550,
+    y: 350,
+    width: 100,
+    height: 100,
+  };
+  let seenProposal;
+  let pointCalls = 0;
+  const { guard } = setup({
+    snapshot: () => view(),
+    reviewMode: () => "matters",
+    platform: "win32",
+    allow: (proposal) => {
+      seenProposal = proposal;
+      return true;
+    },
+  });
+  guard.access.point = async ({ x, y }) => {
+    pointCalls++;
+    assert.deepEqual([x, y], [600, 400]);
+    return view(sendButton);
+  };
+  await guard.observe("before");
+  const result = await guard.before({ ...click, effect: "none" }, noop);
+  assert.equal(pointCalls, 1);
+  assert.equal(seenProposal.kind, "send");
+  assert.equal(seenProposal.item.name, "发送");
+  assert.equal(result.target.control.id, "late-send");
+
+  seenProposal = undefined;
+  guard.access.point = async () => view(button);
+  await guard.observe("before");
+  const harmless = await guard.before(click, noop);
+  assert.equal(seenProposal, undefined);
+  assert.equal(harmless.target.control.id, "local-only-id");
+});

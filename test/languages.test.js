@@ -163,6 +163,35 @@ test("Whisper receives the correct token and keeps original scripts", async () =
   );
 });
 
+test("Whisper sends script-specific noun hints for Chinese and strips echoed hints", async () => {
+  const signal = new AbortController().signal;
+  const seen = {};
+  for (const id of ["auto", "zh", "zh-Hans", "zh-Hant"]) {
+    let sent = null;
+    const request = async (url, { body }) => {
+      sent = body.has("prompt") ? body.get("prompt") : null;
+      return { ok: true, json: async () => ({ text: sent ?? "你好" }) };
+    };
+    const result = await transcribe(
+      "data:audio/wav;base64,AAAA",
+      request,
+      signal,
+      id,
+    );
+    seen[id] = sent;
+    if (id === "auto") {
+      assert.equal(sent, null);
+      assert.equal(result, "你好");
+    } else {
+      assert.ok(sent && sent.length < 100, id);
+      assert.equal(local(sent, id), undefined, id);
+      assert.equal(result, "", id);
+    }
+  }
+  assert.equal(seen.zh, seen["zh-Hans"]);
+  assert.notEqual(seen["zh-Hans"], seen["zh-Hant"]);
+});
+
 const root = join(__dirname, "../docs/languages");
 const guides = readdirSync(root).filter(
   (f) => f.endsWith(".md") && f !== "README.md",

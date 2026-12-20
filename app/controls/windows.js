@@ -250,7 +250,7 @@ public sealed class ActiveWindow {
     }
   }
 
-  public void Probe(int x, int y) {
+  public void Probe(int x, int y, bool needInvoke = true) {
     var hit = Hit(x, y);
     if (hit == null) return;
     var node = hit.GetUpdatedCache(cache);
@@ -261,7 +261,7 @@ public sealed class ActiveWindow {
       if (ancestor != null && Automation.Compare(ancestor, root)) {
         var row = Read(node);
         object pattern;
-        if (row != null && (row.role != "button" ||
+        if (row != null && (!needInvoke || row.role != "button" ||
             node.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))) {
           target = node;
           controls.Add(row);
@@ -296,9 +296,16 @@ if ($request.follow) {
       try {
         $view = [ActiveWindow]::new($request.self)
         if ($view.window -ceq $request.window) {
-          $view.Probe($request.x, $request.y)
+          $view.Probe($request.x, $request.y, $true)
           if ($view.Active()) { $reply.view = $view }
         }
+      } catch {}
+    } elseif ($request.point) {
+      # Read only. Inspect the topmost allowed control under a click point.
+      try {
+        $view = [ActiveWindow]::new($request.self)
+        $view.Probe($request.x, $request.y, $false)
+        if ($view.Active()) { $reply.view = $view }
       } catch {}
     } elseif ($request.snapshot) {
       # Read only. Reuse the warm helper instead of recompiling C# per frame.
@@ -578,6 +585,20 @@ function createAdapter(
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
+    point: ({ x, y, signal } = {}) => {
+      if (
+        !start ||
+        signal?.aborted ||
+        !reader?.point ||
+        ![x, y].every(
+          (v) => Number.isSafeInteger(v) && Math.abs(v) <= 1_000_000,
+        )
+      )
+        return Promise.resolve(null);
+      return Promise.resolve(
+        reader.point({ self: process.pid, x, y }, signal),
+      ).then((reply) => (signal?.aborted ? null : snapshotData(reply, false)));
+    },
   };
 }
 
@@ -697,6 +718,12 @@ function createKeys(
         return ask({ ...request, snapshot: true }, signal, {
           limit: (request.named ? 512 : 96) * 1024,
           timeout: 2000,
+        }).then((reply) => reply?.view);
+    },
+    point(request, signal) {
+      if (helper?.ready)
+        return ask({ ...request, point: true }, signal, {
+          timeout: 1500,
         }).then((reply) => reply?.view);
     },
     warm,
