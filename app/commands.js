@@ -316,7 +316,7 @@ const tool = {
             text: {
               type: "string",
               description:
-                "Literal typing, label, shortcut or app name: " +
+                'Required non-empty string for open, open_file, type, press and label (quote numbers like "50"); optional for box/line. App names: ' +
                 appNames.join(", ") +
                 ". On Windows, open accepts any installed Start-menu app name. open_file takes an exact document file name from Desktop, Documents or Downloads; it never accepts a path.",
             },
@@ -347,11 +347,14 @@ function validate(steps, platform = process.platform) {
   for (const s of steps) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
-    if (
-      ["open", "open_file", "type", "press", "label"].includes(a) &&
-      (typeof s.text !== "string" || !s.text || s.text.length > 5000)
-    )
-      throw Error("Invalid text");
+    if (["open", "open_file", "type", "press", "label"].includes(a)) {
+      if (typeof s.text !== "string")
+        throw Error(
+          `Invalid text for ${a}: expected a JSON string (got ${s.text === undefined ? "missing" : typeof s.text})`,
+        );
+      if (!s.text || s.text.length > 5000)
+        throw Error(`Invalid text for ${a}: expected 1–5000 characters`);
+    }
     if (a === "open") {
       if (platform === "win32" && /[\r\n\0]/.test(s.text))
         throw Error("Invalid app name");

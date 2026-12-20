@@ -599,3 +599,18 @@ test("drag validates start, end and optional hold duration", () => {
   ])
     assert.throws(() => validate([bad]), /Invalid position|Invalid duration/);
 });
+
+test("Invalid text names the action and expected type for model self-correction", () => {
+  assert.throws(
+    () => validate([{ action: "type", text: 50 }]),
+    /Invalid text for type: expected a JSON string \(got number\)/,
+  );
+  assert.throws(
+    () => validate([{ action: "label", x: 100, y: 200 }]),
+    /Invalid text for label: expected a JSON string \(got missing\)/,
+  );
+  assert.throws(
+    () => validate([{ action: "press", text: "" }]),
+    /Invalid text for press: expected 1–5000 characters/,
+  );
+});
