@@ -643,7 +643,14 @@ test("a repaint never allows a changed, ambiguous or interrupted click", async (
       });
       if (when === "missing") change();
       if (when === "wait") guard.delay = async () => change();
-      await assert.rejects(guard.before(click, noop), /target changed/);
+      const error = await guard.before(click, noop).catch((e) => e);
+      assert.match(error.message, /target changed/);
+      assert.equal(
+        error.reason,
+        ["clicks", "strokes"].includes(key) && when !== "missing"
+          ? "user"
+          : "target",
+      );
       assert(!events.includes("press"));
     }
   }

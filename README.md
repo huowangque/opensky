@@ -301,7 +301,7 @@ Try `open downloads`, `next tab`, `zoom in`, `double click` and `bold the select
 
 On Windows, an AI-proposed `open` can also launch any program registered in the Start menu by its display name, a common alias or a unique fragment. Opensky resolves the name locally and launches only the matched Windows app identifier without arguments.
 
-For longer tasks, OpenAI-compatible API connections now keep a bounded local task ledger, recover from a rejected batch without recapturing an unchanged screen, refuse to repeat executed clicks, typing batches or key chords, and pause with a resumable checkpoint after 48 rounds or four minutes. [How the faster loop works](docs/task-loop.md).
+For longer tasks, OpenAI-compatible API connections now keep a bounded local task ledger, recover from a rejected batch without recapturing an unchanged screen, re-observe and replan after a target-change pause, refuse to repeat executed clicks, typing batches or key chords, and pause with a resumable checkpoint after 48 rounds or four minutes. [How the faster loop works](docs/task-loop.md).
 
 I ran `label` 20 times on an Apple Silicon Mac with the bar already open. The median was **7.7 ms** and the 95th percentile was **10.1 ms** from submission to the overlay update, before the screen refreshed. Try `npm run smoke` on your machine.
 

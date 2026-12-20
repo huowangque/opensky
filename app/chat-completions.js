@@ -7,6 +7,8 @@ const TaskRun = require("./task-run");
 
 const contextLimit = 18;
 const recentMessages = 6;
+const targetChanged =
+  /^Paused · The target changed(?: after a click)?\. Ask again\.$/;
 
 function compactContext(messages, system, base, task) {
   messages.splice(
@@ -305,7 +307,29 @@ class ChatCompletions {
           continue;
         }
         seen.add(call.id);
-        const result = await this.act(checked);
+        let result;
+        try {
+          result = await this.act(checked);
+        } catch (e) {
+          if (turn.signal.aborted) return;
+          if (!task || e?.reason === "user" || !targetChanged.test(e?.message))
+            throw e;
+          task.interrupted(checked, e.message);
+          if (task.interruptions >= task.maxInterruptions)
+            return this.pauseTask(text, task, "target kept changing");
+          messages.at(-1).content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content:
+              "Opensky stopped this batch because the target changed: " +
+              e.message +
+              " Some earlier steps may already have run; remaining steps were skipped. Do not repeat any input that may have run. Inspect the attached fresh screen and choose the next safe step, or explain what the user must do.",
+          });
+          if (messages.length > contextLimit)
+            compactContext(messages, system, baseSystem, task);
+          continue;
+        }
         if (turn.signal.aborted) return;
         task.ran(checked, result || "");
         messages.at(-1).content.splice(1);

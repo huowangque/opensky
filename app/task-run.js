@@ -39,6 +39,14 @@ const textDigest = (value) =>
   value == null
     ? null
     : createHash("sha256").update(String(value)).digest("hex");
+const rememberPlan = (steps) =>
+  steps.map(({ action, x, y, text, dy }) => ({
+    action,
+    x,
+    y,
+    text: textDigest(text),
+    dy,
+  }));
 const looksLike = (current, saved) =>
   current.action === saved.action &&
   textDigest(current.text) === saved.text &&
@@ -54,6 +62,7 @@ class TaskRun {
       maxRounds = 48,
       maxMilliseconds = 240000,
       maxRejections = 2,
+      maxInterruptions = 3,
     } = {},
   ) {
     this.task = oneLine(task, 400) || "Complete the user's request";
@@ -61,11 +70,14 @@ class TaskRun {
     this.maxRounds = maxRounds;
     this.maxMilliseconds = maxMilliseconds;
     this.maxRejections = maxRejections;
+    this.maxInterruptions = maxInterruptions;
     this.started = now();
     this.round = 0;
     this.actions = 0;
     this.rejections = 0;
     this.stalls = 0;
+    this.interruptions = 0;
+    this.interruptedLast = false;
     this.lines = [];
     this.lastPlan = null;
   }
@@ -93,19 +105,26 @@ class TaskRun {
   }
   ran(steps, result = "") {
     this.actions += steps.length;
-    this.lastPlan = steps.map(({ action, x, y, text, dy }) => ({
-      action,
-      x,
-      y,
-      text: textDigest(text),
-      dy,
-    }));
+    this.lastPlan = rememberPlan(steps);
     this.rejections = 0;
     this.stalls = 0;
+    this.interruptions = 0;
+    this.interruptedLast = false;
     this.lines.push(
       `Round ${this.round}: ran ${oneLine(stepsSummary(steps), 260)}` +
         (result ? ` -> ${oneLine(result, 180)}` : ""),
     );
+  }
+  interrupted(steps, message) {
+    this.interruptions++;
+    this.interruptedLast = true;
+    this.lastPlan = rememberPlan(steps);
+    this.rejections = 0;
+    this.stalls = 0;
+    this.lines.push(
+      `Round ${this.round}: interrupted ${oneLine(stepsSummary(steps), 240)} -> ${oneLine(message, 180)}`,
+    );
+    return this.interruptions;
   }
   isRepeat(steps) {
     return (
@@ -114,7 +133,9 @@ class TaskRun {
     );
   }
   mayRepeat(steps) {
-    return steps.every((step) => step.action === "scroll");
+    return (
+      !this.interruptedLast && steps.every((step) => step.action === "scroll")
+    );
   }
   snapshot(recent = 8) {
     const lines =
@@ -142,6 +163,7 @@ TaskRun.defaults = Object.freeze({
   maxRounds: 48,
   maxMilliseconds: 240000,
   maxRejections: 2,
+  maxInterruptions: 3,
 });
 
 module.exports = TaskRun;

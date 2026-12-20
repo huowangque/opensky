@@ -24,6 +24,12 @@ These ideas improve the loop without requiring OpenAI's private models or protoc
 
 `app/chat-completions.js` validates all proposed steps before calling the desktop. If validation rejects the batch, the error is returned as the tool result, the user receives no input, and the next model call reuses the same frame and local control hints. After any batch actually runs, the cache is cleared and the next request captures the updated screen. This saves one capture and one local observation pass during correction while preserving the fresh-frame rule after input.
 
+### Re-observe after a target-change pause
+
+Sometimes a focused control moves, a page repaints, or Windows reports a different control while a model batch is starting. The desktop guard correctly stops that batch, but ending the whole model connection leaves the user to type the request again. The compatible API loop now returns the local target-change result to the model as a tool message, discards every cached frame, and captures a fresh screen before asking for a new plan.
+
+The result states that earlier steps in the batch may already have run and that remaining steps were skipped. The interrupted batch is stored as a digest-based plan, so the same click or key chord cannot be sent again automatically; this differs from a validation failure where no input ran. A real user click or keystroke detected by the Windows input counter is labelled takeover rather than target change and still ends the task immediately. After three consecutive target interruptions, Opensky pauses with a resumable checkpoint instead of looping.
+
 ### Never repeat executed input
 
 The loop remembers the last executed batch. A consecutive batch with the same actions, text, scroll amount and pointer position within 25 normalized units is not sent again. The model receives a local result explaining what happened and must choose another step from the updated screen. Pure scrolling may repeat because moving further through a document is a legitimate action. After two consecutive repeat warnings, the task pauses with its checkpoint. A tool-call ID is consumed only when a batch actually runs, so a corrected call may replace a batch rejected before input.

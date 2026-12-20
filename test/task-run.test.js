@@ -74,3 +74,41 @@ test("a rejected or stalled round is recorded without counting an action", () =>
   assert.match(run.snapshot(), /rejected before input: Unsupported shortcut/);
   assert.match(run.snapshot(), /not sent: The same click already ran/);
 });
+
+test("an interrupted batch stays recorded so a possibly sent input is not replayed", () => {
+  const run = new TaskRun("Finish the form");
+  run.begin();
+  run.interrupted(
+    [
+      { action: "click", x: 120, y: 340 },
+      { action: "type", text: "private answer" },
+    ],
+    "Paused · The target changed. Ask again.",
+  );
+  assert.equal(run.interruptions, 1);
+  assert.equal(run.actions, 0);
+  assert.equal(run.isRepeat([{ action: "click", x: 128, y: 345 }]), false);
+  assert.equal(
+    run.isRepeat([
+      { action: "click", x: 125, y: 342 },
+      { action: "type", text: "private answer" },
+    ]),
+    true,
+  );
+  assert.match(run.snapshot(), /interrupted click@120,340, type\(14 chars\)/);
+  assert(!run.snapshot().includes("private answer"));
+  run.begin();
+  run.ran([{ action: "scroll", dy: 200 }]);
+  assert.equal(run.interruptions, 0);
+});
+
+test("interrupted scrolling is not classified as a harmless repeat", () => {
+  const run = new TaskRun("Move through the list");
+  run.begin();
+  run.interrupted(
+    [{ action: "scroll", dy: 300 }],
+    "Paused · The target changed. Ask again.",
+  );
+  assert.equal(run.isRepeat([{ action: "scroll", dy: 300 }]), true);
+  assert.equal(run.mayRepeat([{ action: "scroll", dy: 300 }]), false);
+});

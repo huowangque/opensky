@@ -64,8 +64,10 @@ function repeats(attempt, retry) {
   );
 }
 const asClick = ({ x, y }) => ({ action: "click", x, y });
-const stale = () => {
-  throw Error("Paused · The target changed. Ask again.");
+const stale = (reason = "target") => {
+  throw Object.assign(Error("Paused · The target changed. Ask again."), {
+    reason,
+  });
 };
 const needsFocus =
   "Paused · Click the window on the shared screen, then carry on.";
@@ -635,13 +637,9 @@ class Guard {
       signal.throwIfAborted();
       await check();
       signal.throwIfAborted();
-      if (
-        this.observation !== observation ||
-        this.inFront() !== window ||
-        this.clicks() !== clicks ||
-        this.strokes() !== strokes
-      )
+      if (this.observation !== observation || this.inFront() !== window)
         stale();
+      if (this.clicks() !== clicks || this.strokes() !== strokes) stale("user");
     };
   }
   // An icon can briefly redraw while a typed or spoken request is pending.

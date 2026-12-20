@@ -176,6 +176,106 @@ test("an already executed click is never repeated and the model gets a fresh con
   assert.match(JSON.stringify(requests[3].messages), /never repeats a click/);
 });
 
+test("a changed-target pause returns to the model with a fresh screen and no automatic replay", async () => {
+  const requests = [],
+    errors = [];
+  const actions = [];
+  let frames = 0;
+  const client = makeClient(async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    if (requests.length === 1)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "click", x: 100, y: 200 }] }),
+        "tool_calls",
+        "first-click",
+      );
+    if (requests.length === 2)
+      return toolResponse(
+        JSON.stringify({ steps: [{ action: "press", text: "tab" }] }),
+        "tool_calls",
+        "different-action",
+      );
+    return Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "Replanned." } }],
+    });
+  }, errors);
+  client.frame = async () => "data:image/jpeg;base64,FRAME" + ++frames;
+  client.act = async (steps) => {
+    actions.push(steps);
+    if (actions.length === 1)
+      throw Error("Paused · The target changed. Ask again.");
+  };
+  client.done = () => {};
+  await client.ask("Finish the form");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(actions, [
+    [{ action: "click", x: 100, y: 200 }],
+    [{ action: "press", text: "tab" }],
+  ]);
+  assert.equal(frames, 3);
+  const tool = requests[1].messages.at(-2);
+  assert.equal(tool.role, "tool");
+  assert.match(tool.content, /target changed/i);
+  assert.match(tool.content, /may already have run/i);
+  assert.match(tool.content, /Do not repeat/i);
+  assert.match(
+    requests[1].messages.at(-1).content.at(-1).image_url.url,
+    /FRAME2$/,
+  );
+});
+
+test("target interruptions are bounded and end with a resumable checkpoint", async () => {
+  const errors = [],
+    answers = [];
+  let requests = 0,
+    actions = 0;
+  const client = makeClient(async () => {
+    requests++;
+    return toolResponse(
+      JSON.stringify({
+        steps: [{ action: "click", x: 100 + requests * 50, y: 200 }],
+      }),
+      "tool_calls",
+      "unstable-" + requests,
+    );
+  }, errors);
+  client.act = async () => {
+    actions++;
+    throw Error("Paused · The target changed. Ask again.");
+  };
+  client.done = (answer) => answers.push(answer);
+  await client.ask("Finish the form");
+  assert.deepEqual(errors, []);
+  assert.equal(requests, 3);
+  assert.equal(actions, 3);
+  assert.equal(answers.length, 1);
+  assert.match(answers[0], /Paused after 3 rounds and 0 actions/);
+  assert.match(answers[0], /target kept changing/);
+});
+
+test("a real user takeover still stops the task instead of replanning", async () => {
+  const errors = [];
+  let actions = 0;
+  const client = makeClient(
+    async () =>
+      toolResponse(
+        JSON.stringify({ steps: [{ action: "click", x: 100, y: 200 }] }),
+        "tool_calls",
+        "click-1",
+      ),
+    errors,
+  );
+  client.act = async () => {
+    actions++;
+    throw Object.assign(Error("Paused · The target changed. Ask again."), {
+      reason: "user",
+    });
+  };
+  await client.ask("Finish the form");
+  assert.equal(actions, 1);
+  assert.deepEqual(errors, ["Paused · The target changed. Ask again."]);
+});
+
 test("long tool tasks compact old exchanges and keep only a bounded progress note", async () => {
   const requests = [],
     errors = [];
