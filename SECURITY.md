@@ -85,7 +85,7 @@ On Windows, a read-only helper starts when the bar opens. It answers keyboard fo
 
 For [numbered navigation](docs/commands.md#choose-a-control-by-number), Opensky holds the selected window's control references locally between commands for up to 20 seconds. The overlay receives only badge positions. A numbered click requires local review, including a screen preview, and consumes the list. Stop clears the list. Number commands recognized from typed input or local Whisper do not send the selection or preview to a model.
 
-**Settings → More → Share button names** is off by default. Turning it on adds up to 48 control names, roles and center points to supported model requests. Screen readers may see labels you can’t see in the app, including private text. Filtering can miss sensitive names. Treat the active connection and any upstream model provider as recipients. Changing the connection resets this option. The switch does not control text already visible in screenshots, audio, or previous requests.
+**Settings → More → Share button names** is off by default. Turning it on adds up to 96 control names, roles and center points to supported model requests. When a Windows control tree has more than 96 entries, the selection keeps the first 32 and last 64 entries rather than only the beginning, so primary actions at the bottom remain available. The same local filtering and recipient limits apply. Screen readers may see labels you can’t see in the app, including private text. Treat the active connection and any upstream model provider as recipients. Changing the connection resets this option. The switch does not control text already visible in screenshots, audio, or previous requests.
 
 ### When Opensky asks first
 

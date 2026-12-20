@@ -93,6 +93,26 @@ test("only named, in-bounds controls are eligible and native identities stay pri
     assert.equal(cleanName(s), "");
   assert.equal(cleanName("  검색  "), "검색");
 });
+test("control hints keep primary actions at the end of a long UIA tree", () => {
+  const controls = Array.from({ length: 130 }, (_, i) => ({
+    ...button,
+    id: "control-" + i,
+    name:
+      i === 110
+        ? "发送"
+        : i > 110
+          ? "跳转到用户消息 " + (i - 110)
+          : "Tool " + i,
+    x: 10 + i,
+  }));
+  const list = controlMap(view(...controls), bounds);
+  assert.equal(list.length, 128);
+  const text = hints(list);
+  assert.match(text, /\["button","发送",\d+,\d+\]/);
+  assert.match(text, /"Tool 0"/);
+  assert.doesNotMatch(text, /"Tool 40"/);
+  assert.equal((text.match(/\["button"/g) || []).length, 96);
+});
 test("sharing is explicit, and changing a custom destination revokes it", () => {
   const prefs = {
     provider: "custom",
