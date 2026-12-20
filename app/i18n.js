@@ -804,6 +804,8 @@ const korean = {
     "음성을 텍스트로 변환하기 위해 {service}로 전송합니다.",
   "{service} speech timed out. Try again.":
     "{service} 음성 인식 시간이 초과되었습니다. 다시 시도하세요.",
+  "Drag here?": "여기에서 드래그할까요?",
+  Dragging: "드래그하는 중",
 };
 
 const simplifiedChinese = {
@@ -1613,6 +1615,8 @@ const simplifiedChinese = {
   "Your speech goes to {service} to be turned into text.":
     "你的语音会发送到 {service} 进行文字转写。",
   "{service} speech timed out. Try again.": "{service} 语音识别超时，请重试。",
+  "Drag here?": "在这里按住拖动？",
+  Dragging: "正在拖动",
 };
 
 const traditionalChinese = {
@@ -2423,6 +2427,8 @@ const traditionalChinese = {
   "Your speech goes to {service} to be turned into text.":
     "你的語音會傳送到 {service} 進行文字轉寫。",
   "{service} speech timed out. Try again.": "{service} 語音辨識逾時，請重試。",
+  "Drag here?": "在這裡按住拖曳？",
+  Dragging: "正在拖曳",
 };
 
 const translations = {

@@ -35,14 +35,14 @@ function expectedState(step, control) {
 }
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
-  if (step.action.includes("click")) return true;
+  if (step.action.includes("click") || step.action === "drag") return true;
   if (step.action === "open_file") return true;
   if (step.action === "press") return !safeKey.test(step.text);
   return ["record", "copy_region", "type"].includes(step.action);
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open", "open_file"].includes(s.action);
+  ["drag", "type", "press", "scroll", "open", "open_file"].includes(s.action);
 function signature({ action, x, y, dy, text }, item) {
   if (action.includes("click")) {
     if (!item) {
@@ -482,15 +482,16 @@ class Guard {
     if (this.strayed && keys(step))
       throw Error("Paused · Waiting for a new screen.");
     const click = step.action.includes("click");
+    const pointerSpot = click || step.action === "drag";
     let item =
-      click && step.x != null && observation
+      pointerSpot && step.x != null && observation
         ? hit(await (observation.map ??= this.map()), step.x, step.y)
         : null;
     signal.throwIfAborted();
     if (
       !item &&
       !background &&
-      click &&
+      pointerSpot &&
       step.x != null &&
       observation &&
       this.access.point
@@ -533,7 +534,7 @@ class Guard {
         hover: this.patchMatches(observation.frame, now, asClick(step)),
       };
     }
-    if (!click && !review) return {};
+    if (!pointerSpot && !review) return {};
     await check();
     const frame =
       (click && this.hoverFrame(step)) ||

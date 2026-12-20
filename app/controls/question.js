@@ -131,6 +131,9 @@ function question(
       kind === "agree"
         ? tr("This can give access or accept terms.")
         : where && tr("In {app}.", { app: where });
+  } else if (action === "drag") {
+    title = tr("Drag here?");
+    details = effect();
   } else {
     title = tr("Click here?");
     details = effect();

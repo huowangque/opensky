@@ -115,6 +115,11 @@ function quartz() {
           emit(e);
         }
     },
+    mouseButton(button, down, p) {
+      const right = button === "right";
+      const type = right ? (down ? 3 : 4) : down ? 1 : 2;
+      emit(mouse(null, type, p, +right));
+    },
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
     key(code, down, mask) {
       const e = keyboard(null, code, down);
@@ -225,6 +230,13 @@ function windows() {
       const flag = button === "right" ? 8 : 2;
       const area = [76, 77, 78, 79].map((index) => metric(index));
       return performWindowsClick(p, area, flag, count, send);
+    },
+    mouseButton(button, down) {
+      const flag = (button === "right" ? 8 : 2) * (down ? 1 : 2);
+      const b = Buffer.alloc(40);
+      b.writeUInt32LE(flag, 20);
+      if (send(1, b, 40) !== 1)
+        throw Error("Windows blocked input to this window.");
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
     key: (code, down) => key(code, down),

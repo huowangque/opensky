@@ -55,6 +55,44 @@ class Pointer {
       );
     }
   }
+  async drag(from, to, check, { seconds = 0.35, steps = 12 } = {}) {
+    await this.free(check);
+    const home = this.cursor();
+    const start = this.toScreen(from);
+    await this.driver.move(start);
+    let last = start;
+    let down = false;
+    try {
+      await this.delay(30);
+      await check();
+      await this.driver.mouseButton("left", true, start);
+      down = true;
+      const totalMs = Math.max(100, Math.round(seconds * 1000));
+      if (from.x === to.x && from.y === to.y) {
+        await this.delay(totalMs);
+      } else {
+        const count = Math.max(1, steps);
+        const stepMs = Math.max(10, Math.round(totalMs / count));
+        for (let i = 1; i <= count; i++) {
+          await this.delay(stepMs);
+          await check();
+          const next = {
+            x: Math.round(from.x + ((to.x - from.x) * i) / count),
+            y: Math.round(from.y + ((to.y - from.y) * i) / count),
+          };
+          last = this.toScreen(next);
+          await this.driver.move(last);
+        }
+        await this.delay(45);
+      }
+    } finally {
+      try {
+        if (down) await this.driver.mouseButton("left", false, last);
+      } finally {
+        await this.driver.move(this.toScreen(home));
+      }
+    }
+  }
 }
 
 // Opensky checks that nothing changed at a target before it clicks, and its own

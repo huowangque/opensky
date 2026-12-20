@@ -45,7 +45,7 @@ function region(frame, step, marker, area) {
       height: Math.min(height, bottom) - top,
     });
   }
-  if (!step.action.includes("click")) return image;
+  if (!step.action.includes("click") && step.action !== "drag") return image;
   const w = Math.min(240, width),
     h = Math.min(108, height);
   const x = Math.min(
@@ -108,7 +108,7 @@ const wait = 24000;
 const settle = 400;
 
 function pictureOf(step, frame, item) {
-  if (step.action.includes("click")) {
+  if (step.action.includes("click") || step.action === "drag") {
     const marker = {};
     const picture = region(frame, step, marker).toDataURL();
     // Ring the whole control when its size is known.

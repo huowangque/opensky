@@ -1463,6 +1463,7 @@ function doing({ action, text }) {
       click: "Clicking",
       double_click: "Clicking",
       right_click: "Clicking",
+      drag: "Dragging",
       type: "Typing",
       press: "Pressing keys",
       scroll: "Scrolling",
@@ -1589,7 +1590,7 @@ async function execute(steps, localOnly, resolveStep) {
     }
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
-    const pointerInput = a.includes("click") || a === "scroll";
+    const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
     physical =
       pointerInput ||
       ["press", "type", "move", "open", "open_file"].includes(a);
@@ -1836,6 +1837,36 @@ async function execute(steps, localOnly, resolveStep) {
           bounds.y +
           Math.min(bounds.height - 1, Math.round((s.y * bounds.height) / 1000)),
       };
+    if (a === "drag") {
+      if (!ownPointer || typeof driver.mouseButton !== "function")
+        throw Error("Dragging is not supported on this computer yet.");
+      const to = {
+        x:
+          bounds.x +
+          Math.min(bounds.width - 1, Math.round((s.x2 * bounds.width) / 1000)),
+        y:
+          bounds.y +
+          Math.min(
+            bounds.height - 1,
+            Math.round((s.y2 * bounds.height) / 1000),
+          ),
+      };
+      last = to;
+      await shown;
+      await check();
+      if (visibility.park(p)) await delay(35);
+      if (!localOnly) await guard.recheck(before, s);
+      starts({ clicks: 1 });
+      await pointer.drag(p, to, before.verify ?? check, {
+        seconds: s.seconds,
+      });
+      driver.clicks?.();
+      arrived = true;
+      tapPointer();
+      await verify();
+      if (guard.unverified) break;
+      continue;
+    }
     if (ownPointer && (a === "move" || pointerInput)) {
       // Without a place, it means where the person is pointing.
       const at = p || (await check());

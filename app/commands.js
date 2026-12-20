@@ -276,6 +276,7 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -308,6 +309,8 @@ const tool = {
             action: { type: "string", enum: actions },
             x: number,
             y: number,
+            x2: number,
+            y2: number,
             w: number,
             h: number,
             text: {
@@ -323,7 +326,8 @@ const tool = {
             },
             seconds: {
               type: "number",
-              description: "Recording length, 1–15 seconds",
+              description:
+                "Recording length (1–15s) or drag/hold duration (0.1–5s, default 0.35s).",
             },
             effect: {
               type: "string",
@@ -375,12 +379,21 @@ function validate(steps, platform = process.platform) {
     )
       throw Error("Record 1–15 seconds");
     if (
-      ["move", "label", "line", "box", "copy_region"].includes(a) ||
+      ["move", "drag", "label", "line", "box", "copy_region"].includes(a) ||
       x != null ||
       y != null
     ) {
       if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
         throw Error("Invalid position");
+    }
+    if (a === "drag") {
+      if (![s.x2, s.y2].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
+        throw Error("Invalid position");
+      if (
+        s.seconds != null &&
+        (!Number.isFinite(s.seconds) || s.seconds < 0.1 || s.seconds > 5)
+      )
+        throw Error("Invalid duration");
     }
     if (
       ["box", "line", "copy_region"].includes(a) &&

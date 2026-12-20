@@ -579,3 +579,23 @@ test("plain unlisted names are Windows Start-menu candidates only", () => {
   for (const text of ["YouTube", "youtube.com", "chrome.exe"])
     assert.doesNotThrow(() => validate([{ action: "open", text }], "win32"));
 });
+
+test("drag validates start, end and optional hold duration", () => {
+  assert.deepEqual(
+    validate([{ action: "drag", x: 100, y: 200, x2: 500, y2: 200 }]),
+    [{ action: "drag", x: 100, y: 200, x2: 500, y2: 200 }],
+  );
+  assert.deepEqual(
+    validate([
+      { action: "drag", x: 100, y: 200, x2: 100, y2: 200, seconds: 1 },
+    ]),
+    [{ action: "drag", x: 100, y: 200, x2: 100, y2: 200, seconds: 1 }],
+  );
+  for (const bad of [
+    { action: "drag", x: 100, y: 200 },
+    { action: "drag", x: 100, y: 200, x2: 1001, y2: 200 },
+    { action: "drag", x: 100, y: 200, x2: 500, y2: 200, seconds: 0.05 },
+    { action: "drag", x: 100, y: 200, x2: 500, y2: 200, seconds: 6 },
+  ])
+    assert.throws(() => validate([bad]), /Invalid position|Invalid duration/);
+});

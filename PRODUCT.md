@@ -35,7 +35,7 @@ Opensky is a free, open-source app for Mac, Windows and Linux. You say or type w
 
 **What it doesn’t do, on purpose**
 
-- It doesn’t run commands that an AI wrote in a shell. An AI can only use [the 14 actions](#the-14-actions).
+- It doesn’t run commands that an AI wrote in a shell. An AI can only use [the 16 actions](#the-16-actions).
 - It doesn’t work in the background on an app you can’t see. It acts on the screen in front of you.
 - It doesn’t switch to another AI by itself, and it never falls back from a private one to one in the cloud.
 - It doesn’t have an account, a server or analytics of its own.
@@ -119,7 +119,7 @@ flowchart TD
 
 **A live conversation is different.** With Gemini Live or OpenAI Realtime, the AI hears you directly. Gemini Live also gets your screen about once a second while it listens. The checks, the questions and Stop are the same.
 
-### The 15 actions
+### The 16 actions
 
 An AI has one tool, called `desktop`, and these are the only things it can do with it.
 
@@ -129,6 +129,7 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 | `open_file` | Opens one uniquely matched document by exact file name | Searches only Desktop, Documents and Downloads; rejects paths and ambiguous names; always needs manual approval |
 | `move` | Points the mouse somewhere, for menus that open on hover | Inside the shared screen |
 | `click`, `double_click`, `right_click` | Clicks | Inside the shared screen |
+| `drag` | Presses and holds left mouse button from `(x, y)` to `(x2, y2)` (or holds in place when `x2 = x, y2 = y`, optional `seconds` 0.1–5) | macOS and Windows only; requires review like clicks and always releases the button on Stop or failure |
 | `scroll` | Scrolls up or down | 3,000 at most |
 | `press` | Presses keys, such as Command + C | Named keys, letters and digits, F1–F12, Insert, and a lone Windows or Super key |
 | `type` | Types text | 5,000 characters |

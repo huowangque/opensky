@@ -149,3 +149,51 @@ test("it fades its pointer for a picture where Windows can't leave it out", asyn
     [0, 1],
   );
 });
+
+test("drag holds left button across path, supports in-place hold, and always releases", async () => {
+  const d = desk();
+  d.pointer.driver.mouseButton = (button, down, p) =>
+    d.log.push([down ? "down" : "up", button, p.x, p.y]);
+  await d.pointer.drag({ x: 100, y: 200 }, { x: 400, y: 200 }, fine, {
+    seconds: 0.2,
+    steps: 3,
+  });
+  assert.deepEqual(d.log[0], ["move", 100, 200]);
+  assert.deepEqual(d.log[1], ["down", "left", 100, 200]);
+  assert.deepEqual(d.log.slice(2, 5), [
+    ["move", 200, 200],
+    ["move", 300, 200],
+    ["move", 400, 200],
+  ]);
+  assert.deepEqual(d.log[5], ["up", "left", 400, 200]);
+  assert.deepEqual(d.log[6], ["move", 10, 20]);
+
+  d.log.length = 0;
+  let checks = 0;
+  await assert.rejects(
+    d.pointer.drag(
+      { x: 100, y: 200 },
+      { x: 400, y: 200 },
+      async () => {
+        if (++checks === 4) throw Error("Cancelled");
+      },
+      { seconds: 0.2, steps: 3 },
+    ),
+    /Cancelled/,
+  );
+  assert.deepEqual(d.log.slice(-2), [
+    ["up", "left", 200, 200],
+    ["move", 10, 20],
+  ]);
+
+  d.log.length = 0;
+  await d.pointer.drag({ x: 250, y: 250 }, { x: 250, y: 250 }, fine, {
+    seconds: 0.5,
+  });
+  assert.deepEqual(d.log, [
+    ["move", 250, 250],
+    ["down", "left", 250, 250],
+    ["up", "left", 250, 250],
+    ["move", 10, 20],
+  ]);
+});

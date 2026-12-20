@@ -29,6 +29,8 @@ const stepsSummary = (steps) =>
           return `open_file(${oneLine(step.text, 60)})`;
         case "scroll":
           return `scroll(${step.dy})`;
+        case "drag":
+          return `drag@${Math.round(step.x)},${Math.round(step.y)}->${Math.round(step.x2)},${Math.round(step.y2)}`;
         case "record":
           return `record(${step.seconds}s)`;
         default:
@@ -42,10 +44,13 @@ const textDigest = (value) =>
     ? null
     : createHash("sha256").update(String(value)).digest("hex");
 const rememberPlan = (steps) =>
-  steps.map(({ action, x, y, text, dy }) => ({
+  steps.map(({ action, x, y, x2, y2, seconds, text, dy }) => ({
     action,
     x,
     y,
+    x2,
+    y2,
+    seconds,
     text: textDigest(text),
     dy,
   }));
@@ -66,8 +71,11 @@ const looksLike = (current, saved) =>
   current.action === saved.action &&
   textDigest(current.text) === saved.text &&
   current.dy === saved.dy &&
+  current.seconds === saved.seconds &&
   near(current.x, saved.x) &&
-  near(current.y, saved.y);
+  near(current.y, saved.y) &&
+  near(current.x2, saved.x2) &&
+  near(current.y2, saved.y2);
 const repeatableStep = (step) =>
   step.action === "scroll" ||
   step.action === "wait" ||
