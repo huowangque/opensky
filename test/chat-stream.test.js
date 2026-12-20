@@ -255,6 +255,22 @@ test("oversized streams stop before buffering an unterminated event", async () =
   assert.equal(stream.cancelled, 1);
 });
 
+test("long reasoning streams over 1 MB total SSE bytes finish cleanly", async () => {
+  const stream = streaming();
+  const read = readMessage(stream.response);
+  const pad = "思".repeat(120);
+  for (let i = 0; i < 3200; i++)
+    stream.send(
+      `data: ${JSON.stringify({ id: "r1", choices: [{ index: 0, delta: { reasoning_content: pad } }] })}\n\n`,
+    );
+  stream.send(
+    `data: ${JSON.stringify({ id: "r1", choices: [{ index: 0, delta: { content: "完成" }, finish_reason: "stop" }] })}\n\n`,
+  );
+  const message = await read;
+  assert.equal(message.content, "完成");
+  assert.equal(message.reasoning_content.length, 3200 * pad.length);
+});
+
 for (const Provider of [OpenRouter, Vercel]) {
   test(
     Provider.label + " runs a finished call before EOF and sends a fresh frame",

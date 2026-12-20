@@ -1,4 +1,5 @@
-const maxBytes = 1024 * 1024;
+const maxEventBytes = 1024 * 1024;
+const maxBytes = 8 * 1024 * 1024;
 
 class IncompleteResponseError extends Error {}
 
@@ -27,6 +28,7 @@ async function* events(body, signal) {
   signal?.addEventListener("abort", cancel, { once: true });
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0,
+    eventSize = 0,
     partial = "",
     data = "",
     lastCR = false;
@@ -47,7 +49,9 @@ async function* events(body, signal) {
       const { done, value } = chunk;
       if (done) break;
       size += value.byteLength;
-      if (size > maxBytes) throw Error("The model response was too large.");
+      eventSize += value.byteLength;
+      if (size > maxBytes || eventSize > maxEventBytes)
+        throw Error("The model response was too large.");
       let text = decoder.decode(value, { stream: true });
       if (!text) continue;
       if (lastCR && text[0] === "\n") text = text.slice(1);
@@ -66,6 +70,7 @@ async function* events(body, signal) {
           if (data.trim() === "[DONE]") return;
           yield parse(data);
           data = "";
+          eventSize = 0;
         }
       }
       partial += text.slice(start);
