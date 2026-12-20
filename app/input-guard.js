@@ -107,6 +107,41 @@ function windowsClick({ x, y }, [left, top, width, height], flag, count) {
   return events;
 }
 
+// Separate DOWN and UP with a brief hold so Electron/Chromium and WinUI
+// controls do not drop a 0 ms SendInput burst. Always send UP after DOWN.
+async function performWindowsClick(
+  point,
+  area,
+  flag,
+  count,
+  send,
+  delay = require("node:timers/promises").setTimeout,
+) {
+  const emit = (buf) => {
+    const size = buf.length / 40;
+    if (send(size, buf, 40) !== size)
+      throw Error("Windows blocked input to this window.");
+  };
+  const button = (value) => {
+    const event = Buffer.alloc(40);
+    event.writeUInt32LE(value, 20);
+    return event;
+  };
+  for (let i = 0; i < count; i++) {
+    if (i > 0) await delay(45);
+    const moveAndDown =
+      i === 0
+        ? Buffer.concat([windowsClick(point, area, flag, 0), button(flag)])
+        : button(flag);
+    emit(moveAndDown);
+    try {
+      await delay(35);
+    } finally {
+      emit(button(flag * 2));
+    }
+  }
+}
+
 // Counts how often a mouse button went down, whoever asks about it. Windows says
 // once if a button was pressed since the last look, even if it's up again.
 function countPresses(read) {
@@ -278,6 +313,7 @@ module.exports = {
   windowsKeyboard,
   windowsTyping,
   windowsClick,
+  performWindowsClick,
   countPresses,
   countStrokes,
   foreground,

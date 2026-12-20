@@ -4,7 +4,7 @@ const {
   windowsKeys,
   windowsKeyboard,
   windowsTyping,
-  windowsClick,
+  performWindowsClick,
   countPresses,
   countStrokes,
   waitForApprovalRelease,
@@ -220,14 +220,11 @@ function windows() {
       clip(area);
     },
     unpin: () => clip(null),
-    // The click also carries its own position.
+    // Hold DOWN briefly before UP so Chromium/Electron controls register it.
     click(p, button, count) {
       const flag = button === "right" ? 8 : 2;
       const area = [76, 77, 78, 79].map((index) => metric(index));
-      const events = windowsClick(p, area, flag, count);
-      const size = events.length / 40;
-      if (send(size, events, 40) !== size)
-        throw Error("Windows blocked input to this window.");
+      return performWindowsClick(p, area, flag, count, send);
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
     key: (code, down) => key(code, down),

@@ -7,6 +7,7 @@ const {
   alignWindowsPointer,
   windowsTyping,
   windowsClick,
+  performWindowsClick,
   countPresses,
   countStrokes,
   typeWindowsText,
@@ -50,6 +51,32 @@ test("a Windows click carries its own position, on any display", () => {
       Math.floor((events.readInt32LE(at) * size) / 65536);
     assert.deepEqual([pixel(8, 4480) - 1920, pixel(12, 1440)], [x, y]);
   }
+});
+
+test("performWindowsClick holds DOWN before UP and always releases on failure", async () => {
+  const area = [0, 0, 1920, 1080];
+  const log = [];
+  const send = (count, buf) => {
+    const flags = [...Array(count).keys()].map((i) =>
+      buf.readUInt32LE(i * 40 + 20),
+    );
+    log.push(flags);
+    return count;
+  };
+  await performWindowsClick({ x: 600, y: 400 }, area, 2, 2, send, async (ms) =>
+    log.push(ms),
+  );
+  assert.deepEqual(log, [[0xc001, 2], 35, [4], 45, [2], 35, [4]]);
+
+  log.length = 0;
+  await assert.rejects(
+    performWindowsClick({ x: 600, y: 400 }, area, 2, 1, send, async (ms) => {
+      log.push(ms);
+      throw Error("interrupted");
+    }),
+    /interrupted/,
+  );
+  assert.deepEqual(log, [[0xc001, 2], 35, [4]]);
 });
 
 test("Windows types one Unicode code point per turn with a fresh check", async () => {

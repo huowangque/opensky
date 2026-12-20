@@ -1717,8 +1717,7 @@ async function execute(steps, localOnly, resolveStep) {
     };
     const clicking = async (place) => {
       const double = a === "double_click" ? 2 : 1;
-      // Windows tells that a button went down, not how often.
-      starts({ clicks: mac ? double : 1 });
+      starts({ clicks: double });
       await driver.click(place, a === "right_click" ? "right" : "left", double);
       // Look once, so the next press counts by itself.
       driver.clicks?.();
@@ -1845,10 +1844,10 @@ async function execute(steps, localOnly, resolveStep) {
       await check();
       if (pointerInput && visibility.park(at)) await delay(35);
       if (a.includes("click") && !localOnly) await guard.recheck(before, s);
-      const send = (place) => {
+      const send = async (place) => {
         if (a === "scroll") return driver.scroll(s.dy);
+        await clicking(place);
         tapPointer();
-        return clicking(place);
       };
       if (p && pointerInput) {
         await pointer.borrow(at, before.verify ?? check, send);

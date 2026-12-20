@@ -32,10 +32,10 @@ class Pointer {
       // A hand on the mouse may have moved it meanwhile. Moving again is safe.
       // The click itself says where it belongs.
       const now = this.cursor();
-      if (now.x !== target.x || now.y !== target.y)
+      if (Math.abs(now.x - target.x) > 1 || Math.abs(now.y - target.y) > 1)
         await this.driver.move(place);
       await act(place);
-      await this.delay(30);
+      await this.delay(45);
     } finally {
       this.driver.unpin?.();
       const now = this.cursor();
