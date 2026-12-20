@@ -10,8 +10,8 @@ const {
 } = require("../input-guard");
 const { createOpen } = require("./open");
 
-// Both need Electron (desktop capture and the image clipboard).
-const unsupported = ["copy_region", "record"];
+// These need Electron (desktop capture, image clipboard, or document folders).
+const unsupported = ["copy_region", "record", "open_file"];
 const marks = ["label", "box", "line"];
 
 function toScreen(bounds, { x, y }) {

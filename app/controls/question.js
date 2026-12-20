@@ -96,6 +96,10 @@ function question(
       words && action !== "type" ? "“" + visible(words) + "”" : effect();
     if (words && action !== "type") details += "\n" + effect();
     no = "Don’t send";
+  } else if (action === "open_file") {
+    title = tr("Open this document?");
+    details = visible(words || step.text);
+    no = "Don’t open";
   } else if (kind === "run") {
     title = tr("Run this command?");
     details = action === "type" ? effect() : words ? visible(words) : effect();

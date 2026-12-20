@@ -25,6 +25,8 @@ const stepsSummary = (steps) =>
           return `press(${oneLine(step.text, 40)})`;
         case "open":
           return `open(${oneLine(step.text, 60)})`;
+        case "open_file":
+          return `open_file(${oneLine(step.text, 60)})`;
         case "scroll":
           return `scroll(${step.dy})`;
         case "record":

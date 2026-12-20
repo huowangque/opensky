@@ -97,4 +97,8 @@ test("the prompt shows only the fields each action uses", () => {
     describe({ action: "press", text: "enter", dy: 3 }),
     'press "enter"',
   );
+  assert.equal(
+    describe({ action: "open_file", text: "report.docx" }),
+    'open file "report.docx"',
+  );
 });

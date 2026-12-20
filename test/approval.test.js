@@ -153,6 +153,21 @@ test("the question names the action and shows the exact words", () => {
     }).title,
     "Press Ctrl + Shift + K?",
   );
+  const openFile = question(
+    {
+      step: { action: "open_file", text: "开题报告", effect: "run" },
+      kind: "run",
+      words: "开题报告.docx",
+      hand: true,
+    },
+    tr,
+    { voice: true, keys: "Ctrl + Shift + Enter", platform: "win32" },
+  );
+  assert.equal(openFile.title, "Open this document?");
+  assert.equal(openFile.details, "开题报告.docx");
+  assert.equal(openFile.no, "Don’t open");
+  assert.equal(openFile.spoken, false);
+  assert.match(openFile.how, /Voice can’t approve this/);
 });
 
 test("hidden characters and line breaks in text are visible", () => {

@@ -43,7 +43,8 @@ function describe({ action, x, y, dy, text }) {
     action.replaceAll("_", " "),
     pointer(action) && x != null && `at ${x / 10}% across, ${y / 10}% down`,
     action === "scroll" && `by ${dy}`,
-    ["type", "press", "open", "label"].includes(action) && quote(text),
+    ["type", "press", "open", "open_file", "label"].includes(action) &&
+      quote(text),
   ]
     .filter(Boolean)
     .join(" ");

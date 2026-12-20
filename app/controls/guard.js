@@ -36,12 +36,13 @@ function expectedState(step, control) {
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
   if (step.action.includes("click")) return true;
+  if (step.action === "open_file") return true;
   if (step.action === "press") return !safeKey.test(step.text);
   return ["record", "copy_region", "type"].includes(step.action);
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
+  ["type", "press", "scroll", "open", "open_file"].includes(s.action);
 function signature({ action, x, y, dy, text }, item) {
   if (action.includes("click")) {
     if (!item) {
@@ -171,7 +172,7 @@ class Guard {
   asks(step, item, kind) {
     // A numbered selection is chosen locally from a badge, so it always gets
     // the preview and one-time approval promised in SECURITY.md.
-    if (item?.number != null) return true;
+    if (item?.number != null || step.action === "open_file") return true;
     const mode = this.reviewMode();
     if (mode === "never") return false;
     // Ask when a mistake would pay, send, delete, move or record something.
@@ -449,7 +450,7 @@ class Guard {
   async before(
     step,
     check,
-    { requireReview = false, background = false } = {},
+    { requireReview = false, background = false, fileName = "" } = {},
   ) {
     const { signal, observation } = this;
     this.cached = null;
@@ -511,14 +512,20 @@ class Guard {
       this.observation = { frame, map: null, focus: seen };
     // A saved sequence can outlive the connection for which someone
     // reduced model prompts. Always review its sensitive steps.
-    const app = review && !background ? this.front() : null;
+    const app =
+      review && !background && step.action !== "open_file"
+        ? this.front()
+        : null;
     const kind = review ? cost(step, { item, app }) : null;
     // Clicking Allow, or pressing its shortcut, is the person's doing too, but
     // it changes nothing else.
     let allowed;
     if (review && (requireReview || this.asks(step, item, kind))) {
       const typed = this.typed;
-      const words = await this.written(app, item);
+      const words =
+        step.action === "open_file"
+          ? fileName || step.text
+          : await this.written(app, item);
       signal.throwIfAborted();
       const proposal = {
         step,
@@ -540,9 +547,16 @@ class Guard {
       // The question was about this app. Never answer it in another one.
       if (app && this.front()?.id !== app.id) stale();
       // It also quoted words from one window, so the key must go to that one.
-      if (words && !(await this.inWindow(await typed.window, item))) stale();
+      if (
+        step.action !== "open_file" &&
+        words &&
+        !(await this.inWindow(await typed.window, item))
+      )
+        stale();
       signal.throwIfAborted();
     }
+    // Document opens act on a verified path, not on screen pixels.
+    if (step.action === "open_file") return { frame };
     const before = { frame, target: item?.target };
     if (!allowed && !background && item && step.action === "click")
       before.watch = this.watchClick(check);
@@ -765,7 +779,7 @@ class Guard {
     // that opens draws itself bit by bit, and a text box completes a word. Let it
     // finish, or the next step takes it for a change made by someone else. The
     // wait is bounded, because a video never stops.
-    const opening = step.action === "open";
+    const opening = step.action === "open" || step.action === "open_file";
     const following = more?.action ? more : null;
     // Only the control that gets the next keys matters to them.
     const narrow = following ? keys(following) : step.action === "type";

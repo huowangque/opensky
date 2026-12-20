@@ -63,6 +63,8 @@ Opensky stores names and step templates as plain text in `workflows.json` in its
 
 On Windows, an AI-proposed `open` also accepts any program registered in the Start menu. Use its display name, a common alias such as `doubao`, `wechat`, `paint` or `task manager`, or a unique fragment. Opensky reads the Start-menu list locally and sends only the matched app identifier to Explorer, with no arguments. Windows apps with a dedicated route above keep using it. Paths, URIs, documents, websites and uninstallers are rejected; an ambiguous name asks for a more specific one.
 
+To open a document by exact file name without clicking Recent files, an AI can call `open_file`. It searches only Desktop, Documents and Downloads (skipping folders such as `node_modules` and `.git`), rejects paths and ambiguous or missing matches, checks that the real path stays inside those folders, and always asks for manual confirmation showing the resolved file name before opening it. `open_file` is desktop-only and is rejected by headless mode.
+
 ## Move around
 
 | Type | What happens |

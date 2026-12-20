@@ -1,6 +1,7 @@
 const { quickCommand } = require("./languages");
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
+const { documentName } = require("./local-files");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
@@ -270,6 +271,7 @@ class LocalCommands {
 }
 const actions = [
   "open",
+  "open_file",
   "move",
   "click",
   "double_click",
@@ -313,7 +315,7 @@ const tool = {
               description:
                 "Literal typing, label, shortcut or app name: " +
                 appNames.join(", ") +
-                ". On Windows, open accepts any installed Start-menu app name.",
+                ". On Windows, open accepts any installed Start-menu app name. open_file takes an exact document file name from Desktop, Documents or Downloads; it never accepts a path.",
             },
             dy: {
               type: "integer",
@@ -342,7 +344,7 @@ function validate(steps, platform = process.platform) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
     if (
-      ["open", "type", "press", "label"].includes(a) &&
+      ["open", "open_file", "type", "press", "label"].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
@@ -355,6 +357,9 @@ function validate(steps, platform = process.platform) {
       } else if (!Object.hasOwn(programs, name) && !folders.includes(name))
         throw Error("Unsupported app");
       s.text = name;
+    }
+    if (a === "open_file") {
+      s.text = documentName(s.text);
     }
     if (a === "press") {
       s.text = normalizeShortcut(s.text);

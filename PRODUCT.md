@@ -119,13 +119,14 @@ flowchart TD
 
 **A live conversation is different.** With Gemini Live or OpenAI Realtime, the AI hears you directly. Gemini Live also gets your screen about once a second while it listens. The checks, the questions and Stop are the same.
 
-### The 14 actions
+### The 15 actions
 
 An AI has one tool, called `desktop`, and these are the only things it can do with it.
 
 | Action | What it does | Limits |
 | --- | --- | --- |
 | `open` | Opens an app or one of five folders | Other desktops use [the fixed list](app/commands.js). Windows also resolves installed Start-menu apps by name |
+| `open_file` | Opens one uniquely matched document by exact file name | Searches only Desktop, Documents and Downloads; rejects paths and ambiguous names; always needs manual approval |
 | `move` | Points the mouse somewhere, for menus that open on hover | Inside the shared screen |
 | `click`, `double_click`, `right_click` | Clicks | Inside the shared screen |
 | `scroll` | Scrolls up or down | 3,000 at most |

@@ -38,6 +38,7 @@ const {
   whisperLanguage,
 } = require("./languages");
 const { LocalCommands, folders, programs, validate } = require("./commands");
+const { resolveDocument } = require("./local-files");
 const {
   windowsApps,
   openWindowsApp,
@@ -1433,7 +1434,7 @@ function alreadyThere(name) {
 }
 // What the bar says while something happens. Never the words being typed.
 function doing({ action, text }) {
-  if (action === "open")
+  if (action === "open" || action === "open_file")
     return tr("Opening {name}", {
       name: text.replace(/^\w/, (c) => c.toUpperCase()),
     });
@@ -1567,7 +1568,9 @@ async function execute(steps, localOnly, resolveStep) {
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
-    physical = pointerInput || ["press", "type", "move", "open"].includes(a);
+    physical =
+      pointerInput ||
+      ["press", "type", "move", "open", "open_file"].includes(a);
     if (voice && ownPointer && driver.typing()) guard.concurrent = true;
     if (split && physical) {
       away = await guard.otherScreen();
@@ -1587,7 +1590,8 @@ async function execute(steps, localOnly, resolveStep) {
       if (localOnly || a !== "click" || s.x == null) throw Error(needsFocus);
       background = true;
     }
-    if (!["label", "line", "box", "open", "record"].includes(a)) await check();
+    if (!["label", "line", "box", "open", "open_file", "record"].includes(a))
+      await check();
     status(doing(s));
     // Approval may move the pointer. Preserve the original destination for
     // model clicks that omitted a position. Explicit built-in commands keep
@@ -1639,11 +1643,31 @@ async function execute(steps, localOnly, resolveStep) {
       ownPointer && s.x != null && (a === "move" || pointerInput)
         ? showPointer(s)
         : null;
+    let file = null,
+      fileReal = null;
+    if (a === "open_file") {
+      if (!localOnly && guard.unverified && !guard.observation?.map)
+        throw Error("Paused · Waiting for a new screen.");
+      if (!localOnly) await check();
+      signal.throwIfAborted();
+      file = await resolveDocument(s.text, {
+        folders: [
+          app.getPath("desktop"),
+          app.getPath("documents"),
+          app.getPath("downloads"),
+        ],
+        signal,
+      });
+      signal.throwIfAborted();
+      fileReal = await fs.promises.realpath(file);
+      signal.throwIfAborted();
+    }
     const before = localOnly
       ? {}
       : await guard.before(s, check, {
           requireReview: !!resolveStep,
           background,
+          ...(file ? { fileName: path.basename(file) } : {}),
         });
     if (token !== epoch) throw Error("Cancelled");
     if (background && !before.pressed) throw Error(needsFocus);
@@ -1744,6 +1768,29 @@ async function execute(steps, localOnly, resolveStep) {
       if (!localOnly) await delay(220);
       await verify();
       if (guard.unverified) break;
+      if (!localOnly && !steps[index + 1])
+        result =
+          "Opened " +
+          s.text +
+          ". If the user only asked to open it, stop now and report success; do not click other controls.";
+      continue;
+    }
+    if (a === "open_file") {
+      if (!localOnly) await check();
+      signal.throwIfAborted();
+      const current = await fs.promises.realpath(file).catch(() => null);
+      if (current !== fileReal)
+        throw Error("Paused · The target changed. Ask again.");
+      const failed = await shell.openPath(current);
+      if (failed) throw Error("Could not open " + path.basename(file) + ".");
+      if (!localOnly) await delay(220);
+      await verify();
+      if (guard.unverified) break;
+      if (!steps[index + 1])
+        result =
+          "Opened " +
+          path.basename(file) +
+          ". The requested document is already open. If the user only asked to open it, stop now and report success; do not click recent files or other controls.";
       continue;
     }
     if (a === "wait") {

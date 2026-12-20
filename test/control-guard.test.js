@@ -934,3 +934,30 @@ test("open aliases resolve to listed programs and still run without review", () 
     assert.equal(needsReview(step), false, text);
   }
 });
+
+test("open_file asks manually with the resolved file name at every review level and skips pixel checks", async () => {
+  for (const mode of ["matters", "never"]) {
+    let asked;
+    const { guard } = setup({
+      screen: ["after-clock-tick"],
+      allow: (proposal) => {
+        asked = proposal;
+        return true;
+      },
+      reviewMode: () => mode,
+    });
+    guard.patchMatches = () => {
+      throw Error("open_file must not compare full-screen pixels");
+    };
+    await guard.observe("before");
+    const result = await guard.before(
+      { action: "open_file", text: "开题报告", effect: "none" },
+      noop,
+      { fileName: "开题报告.docx" },
+    );
+    assert.equal(asked.kind, "run", mode);
+    assert.equal(asked.hand, true, mode);
+    assert.equal(asked.words, "开题报告.docx", mode);
+    assert.equal(result.frame, "before", mode);
+  }
+});

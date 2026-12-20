@@ -299,7 +299,7 @@ Try `open downloads`, `next tab`, `zoom in`, `double click` and `bold the select
 | `screenshot`                                      | Copy the screen to the clipboard, replacing its contents.    |
 | `record 3`                                        | Save a silent WebM in Movies or Videos. Choose 1–15 seconds. |
 
-On Windows, an AI-proposed `open` can also launch any program registered in the Start menu by its display name, a common alias or a unique fragment. Opensky resolves the name locally and launches only the matched Windows app identifier without arguments.
+On Windows, an AI-proposed `open` can also launch any program registered in the Start menu by its display name, a common alias or a unique fragment. Opensky resolves the name locally and launches only the matched Windows app identifier without arguments. For documents, an AI can also call `open_file` with an exact file name in Desktop, Documents or Downloads; it requires one exact match inside those folders and manual approval before opening.
 
 For longer tasks, OpenAI-compatible API connections now keep a bounded local task ledger, recover from a rejected batch without recapturing an unchanged screen, re-observe and replan after a target-change pause, refuse to repeat executed clicks, typing batches or key chords, and pause with a resumable checkpoint after 48 rounds or four minutes. [How the faster loop works](docs/task-loop.md).
 
